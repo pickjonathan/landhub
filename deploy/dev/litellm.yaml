@@ -1,0 +1,27 @@
+# LiteLLM: the one door to the models. Agents only know the names below, never where a model runs.
+#
+#   hub          the model agents use: LITELLM_MODEL in .env, by default a model of the Ollama on this machine
+#   claude-*     what Claude Code asks for when the desktop app sends it here; the same model answers
+#
+# To use another provider, change LITELLM_MODEL (and give this container that provider's key): nothing else has to know.
+model_list:
+  - &hub
+    model_name: hub
+    litellm_params: &params
+      model: os.environ/LITELLM_MODEL
+      api_base: os.environ/OLLAMA_API_BASE
+      # Ollama cuts a prompt that doesn't fit without saying so. Coding agents bring long ones.
+      num_ctx: 65536
+      keep_alive: 30m
+      timeout: 600
+    model_info: { supports_function_calling: true, input_cost_per_token: 0, output_cost_per_token: 0 }
+  - <<: *hub
+    model_name: claude-*
+litellm_settings:
+  # Parameters a model doesn't know are left out instead of failing the call.
+  drop_params: true
+  num_retries: 1
+  telemetry: false
+  turn_off_message_logging: true
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

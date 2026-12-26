@@ -20,6 +20,7 @@ import { Face } from '../characters/Face';
 import { tint } from '../characters/faces';
 import { useAgents } from '../lib/agents';
 import { api } from '../lib/api';
+import { useSession } from '../lib/session';
 import { day, list, money, plural, when } from '../lib/story';
 import { Code, Err, Party, Wait } from '../ui/bits';
 import { useAction, useLoad } from '../ui/hooks';
@@ -106,6 +107,7 @@ function Endpoint({
   onGone: () => void;
   onRun: (id: string) => void;
 }) {
+  const { desktop } = useSession();
   const { agentOf } = useAgents();
   const { busy, error, act, setError } = useAction();
   const [text, setText] = useState('');
@@ -163,6 +165,13 @@ function Endpoint({
         <div className="wide">
           <h4>Its address</h4>
           <Code text={e.url} line />
+          {desktop && (
+            <p className="fine">
+              This address is on your own computer and works while the app is
+              open. Slack and GitHub can only reach it through a tunnel you set
+              up yourself.
+            </p>
+          )}
           <p className="fine" style={{ marginTop: 8 }}>
             The address alone starts nothing: every event has to carry a valid
             signature.

@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-/** Writes a development .env with fresh random keys. Never overwrites one that exists. */
+/** Writes a development .env with fresh random keys. In one that exists, only settings that are missing are added. */
 import { randomBytes } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const LITELLM = `LITELLM_MASTER_KEY=sk-${randomBytes(24).toString('hex')}\n`;
 
 if (existsSync('.env')) {
-  console.log('.env exists, left as it is.');
+  const now = readFileSync('.env', 'utf8');
+  if (/^LITELLM_MASTER_KEY=./m.test(now)) console.log('.env exists, left as it is.');
+  else {
+    appendFileSync('.env', `${now.endsWith('\n') ? '' : '\n'}${LITELLM}`);
+    console.log('Added LITELLM_MASTER_KEY to .env');
+  }
   process.exit(0);
 }
 writeFileSync(
@@ -21,7 +28,7 @@ HUB_ORGS_FILE=deploy/dev/orgs.json
 HUB_REVIEWERS=theo@northwind.example
 SLACK_API_URL=http://127.0.0.1:4310/slack/api
 GITHUB_API_URL=http://127.0.0.1:4310/github
-`,
+${LITELLM}`,
   { mode: 0o600 },
 );
 console.log('Wrote .env');

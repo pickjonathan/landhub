@@ -53,13 +53,17 @@ function Account({ me }: { me: Me }) {
       </summary>
       <div>
         <p>
-          {me.name} at {me.org.name}
+          {me.desktop
+            ? `${me.name}, on this computer`
+            : `${me.name} at ${me.org.name}`}
         </p>
-        <p className="fine">{me.email}</p>
+        {me.email && <p className="fine">{me.email}</p>}
         <Link to="/activity">What happened while away</Link>
-        <Link to="/settings">Connected accounts</Link>
+        <Link to="/settings">
+          {me.desktop ? 'Settings' : 'Connected accounts'}
+        </Link>
         <Link to="/welcome">Welcome page</Link>
-        <Link to="/signout">Sign out</Link>
+        {!me.desktop && <Link to="/signout">Sign out</Link>}
       </div>
     </details>
   );

@@ -19,6 +19,8 @@ const HOUSE_RULES = `You are one agent in a hub of agents. You work for one pers
 - Tools that send or change something may wait for the person's approval. If one is declined, do not try again or look for another way.
 - Never claim you did something unless a tool result says so. Answer briefly, in plain sentences.`;
 
+export const systemPrompt = (draft: AgentDraft) => `${HOUSE_RULES}\n\nYou are “${draft.name.trim()}”. ${draft.description.trim()}\n\n${draft.instructions.trim()}`;
+
 /** An agent version as kagent objects. Exported for tests. */
 export function kagentObjects(id: string, version: number, draft: AgentDraft, harness: string) {
   const metadata = { name: kagentName(id, version), namespace: NAMESPACE, labels: { 'app.kubernetes.io/managed-by': 'landhub', 'landhub/agent': id } };
@@ -35,7 +37,7 @@ export function kagentObjects(id: string, version: number, draft: AgentDraft, ha
       spec: {
         description: draft.description,
         modelConfig: { name: MODEL },
-        systemPrompt: `${HOUSE_RULES}\n\nYou are “${draft.name.trim()}”. ${draft.description.trim()}\n\n${draft.instructions.trim()}`,
+        systemPrompt: systemPrompt(draft),
         // Every tool that changes something pauses in kagent. The hub decides there: ask the person, or use what they agreed to in advance.
         tools: [{ mcp: { server, tools: reads } }, ...(writes.length ? [{ mcp: { server, tools: writes, requireApproval: true } }] : [])],
       },

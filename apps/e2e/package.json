@@ -5,11 +5,33 @@
   "type": "module",
   "nx": {
     "targets": {
-      "e2e": { "command": "playwright test", "options": { "cwd": "apps/e2e" }, "cache": false },
-      "typecheck": { "command": "tsc -p tsconfig.json --noEmit", "options": { "cwd": "apps/e2e" } }
+      "e2e": {
+        "command": "playwright test",
+        "options": {
+          "cwd": "apps/e2e"
+        },
+        "cache": false
+      },
+      "typecheck": {
+        "command": "tsc -p tsconfig.json --noEmit",
+        "options": {
+          "cwd": "apps/e2e"
+        }
+      },
+      "e2e-desktop": {
+        "dependsOn": [
+          "@landhub/desktop:build"
+        ],
+        "command": "playwright test -c playwright.desktop.config.ts",
+        "options": {
+          "cwd": "apps/e2e"
+        },
+        "cache": false
+      }
     }
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
     "@landhub/shared": "workspace:*",
     "@modelcontextprotocol/client": "2.6.0"
   }

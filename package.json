@@ -5,7 +5,8 @@
   "scripts": {
     "setup:env": "node tools/setup-env.mjs",
     "services:up": "docker compose -f deploy/dev/compose.yaml up -d --wait",
-    "services:down": "docker compose -f deploy/dev/compose.yaml down",
+    "services:down": "docker compose -f deploy/dev/compose.yaml --profile models down",
+    "models:up": "docker compose --env-file .env -f deploy/dev/compose.yaml --profile models up -d --wait litellm",
     "kagent:up": "deploy/scripts/kagent-up.sh",
     "stubs": "node tools/dev-stubs/server.mjs",
     "dev": "nx run-many -t serve -p @landhub/api @landhub/web"

@@ -6,6 +6,7 @@ const eslintConfig = [
   ...nx.configs['flat/javascript'],
   {
     ignores: [
+      'apps/desktop/{build,release,adapters}',
       '**/dist',
       '**/out-tsc',
       '**/vite.config.*.timestamp*',

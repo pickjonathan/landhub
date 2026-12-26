@@ -15,12 +15,17 @@ const manners = (a: AgentView) => {
     : a.approval === 'always'
       ? 'Asks before it changes anything'
       : 'Makes changes without asking';
-  return `${habit}. Runs on ${a.runtime === 'partner' ? 'its publisher’s servers' : 'the hub'}.`;
+  const place = a.on
+    ? `${a.on.tool}, on this computer`
+    : a.runtime === 'partner'
+      ? 'its publisher’s servers'
+      : 'the hub';
+  return `${habit}. Runs on ${place}.${a.on?.needsFolder ? ' Needs a folder: choose it in Settings.' : ''}`;
 };
 
 export function Team({ onPick }: { onPick: (id: string) => void }) {
   const { agents, error } = useAgents();
-  const { me } = useSession();
+  const { me, desktop } = useSession();
   return (
     <section id="team" className="band" style={{ background: 'var(--mint)' }}>
       <div className="in">
@@ -28,7 +33,9 @@ export function Team({ onPick }: { onPick: (id: string) => void }) {
         <p className="lead">
           Every agent has a face, a clear job and a limit on what it may touch.
           They nap until someone plugs in.
-          {me === null && ' Sign in to see your company’s own agents too.'}
+          {me === null &&
+            !desktop &&
+            ' Sign in to see your company’s own agents too.'}
         </p>
         <Err>{error}</Err>
         {!agents && !error && <Wait>Waking everybody up…</Wait>}

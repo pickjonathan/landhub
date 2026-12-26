@@ -30,7 +30,8 @@ export function Confirm({ me }: { me: Me }) {
         <Err>{error}</Err>
         <p className="lead">
           A draft can only be opened by the person whose client made it, and
-          only until it’s been answered. You’re signed in as {me.email}.
+          only until it’s been answered. You’re signed in as{' '}
+          {me.email || me.name}.
         </p>
       </Gate>
     );

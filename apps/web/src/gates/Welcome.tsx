@@ -82,7 +82,9 @@ export function Welcome({ me }: { me: Me }) {
         {first ? `Welcome, ${name}` : `Welcome back, ${name}`}
       </h1>
       <p className="lead">
-        You’re signed in through {me.org.name} until {clock(me.sessionEndsAt)}.
+        {me.desktop
+          ? 'Everything here runs on this computer, as long as the app is open.'
+          : `You’re signed in through ${me.org.name} until ${clock(me.sessionEndsAt)}.`}
       </p>
       <div className="next">
         {next.map(([to, title, small, color, i]) => (
@@ -133,7 +135,7 @@ export function Welcome({ me }: { me: Me }) {
       <p className="fine">
         Agents work with your access. Any agent other people can run must ask
         before it sends or changes anything, unless you agreed to it in advance.{' '}
-        <Link to="/signout">Sign out</Link>
+        {!me.desktop && <Link to="/signout">Sign out</Link>}
       </p>
     </Gate>
   );

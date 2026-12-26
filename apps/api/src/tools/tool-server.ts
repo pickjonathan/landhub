@@ -3,7 +3,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { createServer, type Server } from 'node:http';
 import { z } from 'zod';
-import { CHOOSE_HELPER, isFinal, toolById, toolByMcpName } from '@landhub/shared';
+import { ASK_PERSON, CHOOSE_HELPER, isFinal, toolById, toolByMcpName } from '@landhub/shared';
 import { type AgentRow, AgentsService } from '../agents/agents.service';
 import { KeysService } from '../auth/keys.service';
 import { PeopleService, type Person } from '../auth/people.service';
@@ -11,7 +11,9 @@ import { ConnectionsService } from '../connections/connections.service';
 import { AuditService } from '../core/audit.service';
 import { CONFIG, type Config } from '../core/config';
 import { DbService } from '../core/db.service';
-import { PolicyService } from '../runs/policy.service';
+import { LocalService } from '../local/local.service';
+import { ApprovalsService } from '../runs/approvals.service';
+import { describeCall, PolicyService } from '../runs/policy.service';
 import { argsHash, type RunRow, RunsService } from '../runs/runs.service';
 import { isToolProblem, Toolbox, ToolError } from './toolbox';
 
@@ -25,7 +27,7 @@ const HELPER_WAIT_MS = 240_000;
 const answer = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], ...(isError && { isError }) });
 
 /**
- * The tools of the agents that run on kagent: an MCP server on its own private port. The only credential is a run's token,
+ * The tools of the agents that run on kagent, or on this computer: an MCP server on its own private port. The only credential is a run's token,
  * and it counts only while that run is working. What an agent may do is looked up here, not taken from what it says.
  */
 @Injectable()
@@ -44,6 +46,8 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly connections: ConnectionsService,
     private readonly audit: AuditService,
     private readonly toolbox: Toolbox,
+    private readonly approvals: ApprovalsService,
+    private readonly local: LocalService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -89,10 +93,16 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
       },
       (args, ctx) => this.guarded(c, CHOOSE_HELPER, () => this.choose(c, args, ctx.mcpReq.signal)),
     );
+    if (this.local.on)
+      server.registerTool(
+        ASK_PERSON,
+        { description: `Ask ${c.person.name} one question, only when you can't go on without the answer. It comes back from this call, or later in a new message.`, inputSchema: z.object({ question: z.string().min(1).max(1000), choices: z.array(z.string().max(200)).max(8).optional() }) },
+        ({ question, choices }, ctx) => this.guarded(c, ASK_PERSON, () => this.approvals.question(c, question, choices ?? [], ctx.mcpReq.signal)),
+      );
     for (const name of c.agent.draft.tools.flatMap((t) => toolById(t)?.mcp ?? [])) {
       const tool = this.toolbox.tools[name];
       const writes = !!toolByMcpName(name)?.writes;
-      server.registerTool(name, { description: tool.description, inputSchema: tool.schema, annotations: { readOnlyHint: !writes, openWorldHint: true } }, (args) => this.guarded(c, name, () => this.use(c, name, args as Record<string, unknown>)));
+      server.registerTool(name, { description: tool.description, inputSchema: tool.schema, annotations: { readOnlyHint: !writes, openWorldHint: true } }, (args, ctx) => this.guarded(c, name, () => this.use(c, name, args as Record<string, unknown>, ctx.mcpReq.signal)));
     }
     return server;
   }
@@ -108,7 +118,7 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private async use(c: Caller, name: string, args: Record<string, unknown>): Promise<string> {
+  async use(c: Caller, name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
     const info = toolByMcpName(name);
     const tool = this.toolbox.tools[name];
     const { run } = c;
@@ -119,14 +129,13 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
       token = found;
     }
     if (info?.writes) {
+      if (this.local.on) {
+        // Nothing sits between the agent and this call, so the question is asked here.
+        const g = await this.approvals.gate(c, { name, args }, describeCall(name, args), signal);
+        if (g.say !== 'yes') return g.text;
+      }
       // One yes, for exactly these words, used once. Without it nothing goes out, whatever the agent or kagent believes.
-      const ok = await this.db.org(run.org_id, async (tx) => {
-        const now = await this.runs.get(tx, run.id, true);
-        if (now?.state !== 'working') return false;
-        const r = await tx.query(`update approvals set state = 'used' where id = (select id from approvals where run_id = $1 and tool = $2 and args_sha256 = $3 and state = 'approved' order by created_at limit 1 for update)`, [run.id, name, argsHash(args)]);
-        await this.audit.write(tx, { org: run.org_id, runId: run.id, actor: `agent_${run.agent_id}`, onBehalfOf: run.user_id, action: name, decision: r.rowCount ? 'allowed' : 'refused: no approval for this' });
-        return !!r.rowCount;
-      });
+      const ok = await this.db.org(run.org_id, (tx) => this.approvals.use(tx, run, { name, args }));
       if (!ok) throw new ToolError(`Nothing was sent: ${c.person.name} has not approved exactly this.`);
     }
     const out = await tool.run(args as never, { org: run.org_id, token });
@@ -159,7 +168,8 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
     const options = [...known].filter((id) => id === args.choice || why.has(id)).map((id) => ({ id, ...(id === args.choice && { pick: true }), ...(why.get(id) && { why: why.get(id) as string }) }));
     await this.db.org(run.org_id, async (tx) => {
       await this.runs.log(tx, run, { k: 'decide', agent: run.agent_id, options });
-      if (args.choice === 'stop') await tx.query(`update runs set stopped = true where id = $1`, [run.id]);
+      // Some models say “stop” when they mean “done”. What already went out can't have been held back.
+      if (args.choice === 'stop') await tx.query(`update runs set stopped = true where id = $1 and not exists (select 1 from approvals where run_id = $1 and state = 'used')`, [run.id]);
       await this.db.notify(tx, run);
     });
     if (args.choice === 'self') return 'Noted. Go on yourself.';

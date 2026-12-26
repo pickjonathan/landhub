@@ -3,7 +3,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { type AuthInfo, CLIENT_CAPABILITIES_META_KEY, createMcpHandler, inputRequired, inputResponse, McpServer, type ScopeChallengeHandler, type ServerContext } from '@modelcontextprotocol/server';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { isFinal, type RunDetail, toolById, TOOLS } from '@landhub/shared';
+import { isFinal, type RunDetail, toolById, toolsFor } from '@landhub/shared';
 import { AgentsService } from '../agents/agents.service';
 import { KeysService } from '../auth/keys.service';
 import { agentScope, OAuthService, SCOPE_READ, SCOPE_RUN, SCOPE_WRITE } from '../auth/oauth.service';
@@ -264,7 +264,7 @@ export class McpService {
       runs: z.enum(['instructions', 'a2a']).optional().describe('instructions: the hub runs it. a2a: it already runs elsewhere and has an A2A Agent Card'),
       instructions: z.string().optional().describe('How it works, 40 to 4000 characters'),
       card_url: z.string().optional().describe('For a2a: the https address of its Agent Card'),
-      tools: z.array(z.string()).optional().describe(`From: ${TOOLS.map((t) => t.id).join(', ')}. Only what it needs`),
+      tools: z.array(z.string()).optional().describe(`From: ${toolsFor(this.config.desktop).map((t) => t.id).join(', ')}. Only what it needs`),
       approval: z.enum(['always', 'never']).optional().describe('Whether it asks before it sends or changes something'),
       visible_to: z.enum(['me', 'org', 'public']).optional(),
       max_minutes: z.number().optional(),

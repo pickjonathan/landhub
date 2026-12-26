@@ -2,3 +2,12 @@ packages:
   - 'packages/*'
   - 'apps/*'
   - 'libs/*'
+# These download or link their binaries when installed.
+onlyBuiltDependencies:
+  - electron
+  - esbuild
+  - '@embedded-postgres/darwin-arm64'
+  - '@embedded-postgres/darwin-x64'
+  - '@embedded-postgres/linux-arm64'
+  - '@embedded-postgres/linux-x64'
+  - '@embedded-postgres/windows-x64'

@@ -7,6 +7,7 @@ import { hashHex, randomId } from '../core/crypto';
 import { DbService, type Tx } from '../core/db.service';
 import { HubError, notFound } from '../core/errors';
 import { PartnerClient } from '../runs/partner.client';
+import { LocalService } from '../local/local.service';
 import { KagentDeployer } from './kagent-deployer';
 import { HUB_AGENTS } from './seeds';
 
@@ -23,6 +24,8 @@ export interface AgentRow {
   status: 'review' | 'live' | 'paused' | 'replaced' | 'deleted';
   via: 'site' | 'mcp' | 'hub';
   ready: boolean;
+  /** Only in the desktop app. */
+  on?: AgentView['on'];
 }
 type Viewer = Pick<Person, 'id' | 'orgId' | 'reviewer'>;
 
@@ -54,6 +57,7 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly kagent: KagentDeployer,
     private readonly partner: PartnerClient,
+    private readonly local: LocalService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -61,6 +65,7 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
     for (const o of this.config.orgs)
       await this.db.query(`insert into orgs (id, name, domains, connector, idp_logout_url) values ($1,$2,$3,$4,$5) on conflict (id) do update set name = excluded.name, domains = excluded.domains, connector = excluded.connector, idp_logout_url = excluded.idp_logout_url`, [o.id, o.name, o.domains, o.connector, o.idpLogoutUrl ?? null]);
     for (const s of HUB_AGENTS) await this.seed(s);
+    if (this.local.on) return;
     const tick = () => this.reconcile().catch((e) => this.log.warn(`kagent: ${(e as Error).message}`));
     this.timer = setInterval(tick, 3000);
     void tick();
@@ -144,8 +149,19 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.db.org(person.orgId, async (tx) => new Set((await tx.query(`select provider from connections where user_id = $1`, [person.id])).rows.map((r) => r.provider)));
   }
 
+  /** In the desktop app: which tool each agent runs on, and whether that can start. */
+  private async locate(rows: AgentRow[]) {
+    if (!this.local.on) return;
+    const where = await this.local.where(rows);
+    for (const r of rows) {
+      const { ready, ...on } = where.get(r.id) as NonNullable<ReturnType<typeof where.get>>;
+      Object.assign(r, { ready, on });
+    }
+  }
+
   async list(person?: Person): Promise<AgentView[]> {
     const rows = await this.db.query<AgentRow>(`${this.select} where a.status in ${CURRENT} order by (a.org_id = '${HUB_ORG}') desc, a.confirmed_at`);
+    await this.locate(rows);
     if (!person) return rows.filter((r) => r.org_id === HUB_ORG).map((r) => this.view(r));
     const have = await this.connected(person);
     return rows.filter((r) => maySee(r, person)).map((r) => this.view(r, person, have));
@@ -168,6 +184,7 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
       orgName: r.org_name,
       mine,
       via: r.via,
+      ...(r.on && { on: r.on }),
       ...(r.example && { example: r.example }),
       ...(mine && { draft: r.draft }),
       needs: person ? providersOf(r.draft).filter((p) => !connected.has(p)) : [],
@@ -182,7 +199,7 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The agent's next version, and what is wrong with the draft. */
   private async check(person: Person, draft: AgentDraft, agentId?: string) {
-    const problems = draftProblems(draft);
+    const problems = draftProblems(draft, this.local.on);
     const id = agentId ?? slugOf(draft.name);
     const taken = id ? await this.db.query<{ created_by: string; version: number; status: string }>(`select created_by, version, status from agents where id = $1 order by version desc limit 1`, [id]) : [];
     if (agentId && (taken[0]?.created_by !== person.id || taken[0].status === 'deleted')) throw notFound('That agent');
@@ -200,6 +217,8 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
   async saveDraft(person: Person, input: unknown, opts: { agentId?: string; draftId?: string; via: 'site' | 'mcp' }): Promise<DraftView> {
     this.builderOnly(person);
     const draft = toDraft(input);
+    // One person, so there is nobody else to show it to.
+    if (this.local.on) draft.visible_to = 'me';
     if (JSON.stringify(draft).length > 20_000) throw new HubError(400, 'This draft is too long.');
     if (opts.agentId) await this.check(person, draft, opts.agentId);
     const id = opts.draftId ?? randomId('dr', 9);
@@ -256,13 +275,14 @@ export class AgentsService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await this.audit.write(tx, { org: person.orgId, actor: person.id, action: `publish agent ${id} v${view.version} (${draft.tools.join(', ') || 'no tools'}; ${draft.visible_to})`, decision: status === 'live' ? 'allowed' : 'waiting for review' });
     });
-    void this.reconcile().catch((e) => this.log.warn(`kagent: ${(e as Error).message}`));
+    if (!this.local.on) void this.reconcile().catch((e) => this.log.warn(`kagent: ${(e as Error).message}`));
     return this.mineView(person, id);
   }
 
   private async mineView(person: Person, id: string) {
     const a = await this.current(id);
     if (!a) throw notFound('That agent');
+    await this.locate([a]);
     return this.view(a, person, await this.connected(person));
   }
 

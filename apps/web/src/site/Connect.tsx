@@ -1,5 +1,6 @@
 import { Face } from '../characters/Face';
 import { Code } from '../ui/bits';
+import { useSession } from '../lib/session';
 
 const TOOLS: [string, string][] = [
   [
@@ -30,6 +31,7 @@ const TOOLS: [string, string][] = [
 ];
 
 export function Connect() {
+  const { desktop } = useSession();
   const origin = window.location.origin;
   const metadata = JSON.stringify(
     {
@@ -56,8 +58,9 @@ export function Connect() {
           <div>
             <h3>The MCP surface</h3>
             <p>
-              Results only ever hold what you may see. The last two tools are
-              listed only for people whose company lets them build agents.
+              Results only ever hold what you may see.
+              {!desktop &&
+                ' The last two tools are listed only for people whose company lets them build agents.'}
             </p>
             <dl>
               {TOOLS.map(([name, what]) => (
@@ -75,6 +78,8 @@ export function Connect() {
             <p>
               Add one address. The client finds the sign-in server by itself,
               and you approve it in your browser.
+              {desktop &&
+                ' The app asks you first whether that browser is yours. The address works while the app is open.'}
             </p>
             <Code
               text={`claude mcp add --transport http hub \\\n  ${origin}/mcp`}

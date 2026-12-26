@@ -101,6 +101,7 @@ export class AuthController {
       buddy: me.buddy,
       firstVisit: req.session?.firstVisit ?? false,
       sessionEndsAt: (req.session?.endsAt ?? new Date()).toISOString(),
+      ...(this.config.desktop && { desktop: true }),
     };
   }
 

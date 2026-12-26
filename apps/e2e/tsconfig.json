@@ -10,7 +10,7 @@
     "module": "esnext", "moduleResolution": "bundler",
     "lib": ["es2024", "dom"]
   },
-  "include": ["src/**/*.ts", "playwright.config.ts"],
+  "include": ["src/**/*.ts", "desktop/**/*.ts", "playwright*.config.ts"],
   "references": [
     {
       "path": "../../libs/shared"

@@ -76,6 +76,7 @@
     }
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
     "@landhub/shared": "workspace:*",
     "@modelcontextprotocol/node": "2.1.3",
     "@modelcontextprotocol/server": "2.6.0",

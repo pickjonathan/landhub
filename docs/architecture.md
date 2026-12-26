@@ -10,7 +10,8 @@
                                └─► kagent ─► one agent per version, over A2A
 ```
 
-Only the hub faces the internet.
+Only the hub faces the internet. kagent's agents get their model from LiteLLM, which knows whether that is Ollama or a provider
+(`deploy/dev/litellm.yaml`).
 
 ## Who is calling
 
@@ -50,6 +51,32 @@ A draft can come from the site or from a client, but only the confirmation page 
 a new agent for it; running work stays on the old one. Agents for other companies wait for a reviewer who isn't the
 author.
 
+## The desktop app
+
+```
+ app (Electron) ─ starts ─► Postgres (loopback, own password)
+   │                └─────► hub, HUB_MODE=desktop, 127.0.0.1:4388 ─► ACP adapter ─► Claude Code or Codex
+   │ window: the same site        ▲                                   (one process per turn)
+   └──────────────────────────────┘◄──────── the hub's tools over MCP ───────┘
+```
+
+It is the same hub with three parts swapped (`apps/api/src/local`, `apps/api/src/auth/desktop.controller.ts`):
+
+**Signing in.** There is no company. The app proves itself to its hub with a secret that is new at each start, and gets the
+session for its window. Any other browser, such as the one an MCP client opens, has to be let in: it shows a number, and the person
+confirms it in the app. The hub listens on loopback only and refuses requests that name another host.
+
+**Running agents.** A run is an ACP session of the chosen tool. The adapter is part of the app; the tool, its version and its sign-in are
+the person's. The hub gives the session its own tools over MCP and takes the rest away: Claude Code starts without built-in tools and
+without the person's settings; Codex in its read-only sandbox, without shell, browser or the person's MCP servers. Agents with
+file tools get those of the tool back, in one folder. A custom ACP command can't be held back like this, and Settings says so.
+
+**Asking.** Nothing sits between the agent and a tool call here, so the tool server asks. A call stays open for 45 seconds. After that the
+agent's turn ends, and the answer starts the next one in the same session. An approved call is made by the hub itself, exactly as it was
+approved. If the app is closed during a turn, the session goes on when it is opened again.
+
+The keys are encrypted with one from the system's keychain. The database, the log and the empty folders agents work in are in the app's data folder.
+
 ## Data
 
 Postgres, with row-level security: a query sees one company's rows, or none. The hub works as `hub_app`, which can't change the
@@ -69,4 +96,6 @@ schema or edit the logs. `audit` is a hash chain per company, checked at start a
 
 The site's sections on layers, guard rails and the build order describe the design; they aren't live views.
 
-Not tested: real models, Slack and GitHub; agents run by partners over A2A; the metrics tool; more than one hub process at a time.
+Tried by hand with real models: qwen3.8 in Ollama through LiteLLM, on kagent and from the desktop app; Claude Code 2.1 and Codex 0.180.
+
+Not tested: the real Slack and GitHub; the desktop app on Windows, Linux and Intel Macs; agents run by partners over A2A; the metrics tool; more than one hub process at a time.

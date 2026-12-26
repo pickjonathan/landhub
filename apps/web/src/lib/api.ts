@@ -9,6 +9,9 @@ import type {
   EndpointCreated,
   EndpointInput,
   EndpointView,
+  DesktopAsk,
+  LocalChange,
+  LocalView,
   Me,
   OrgLookup,
   ProviderId,
@@ -107,6 +110,20 @@ export const api = {
     call<{ ok: true; idpLogoutUrl?: string }>('POST', '/auth/logout', {
       everywhere,
     }),
+  mode: (s?: Signal) =>
+    call<{ desktop: boolean }>('GET', '/auth/mode', undefined, s),
+  askApp: () => call<DesktopAsk>('POST', '/auth/desktop/ask'),
+  askedApp: (id: string, s?: Signal) =>
+    call<{ state: 'waiting' | 'allowed' | 'refused' | 'expired' }>(
+      'GET',
+      `/auth/desktop/ask/${at(id)}`,
+      undefined,
+      s,
+    ),
+  local: (s?: Signal) => call<LocalView>('GET', '/v1/local', undefined, s),
+  localAgain: () => call<LocalView>('GET', '/v1/local?fresh=1'),
+  changeLocal: (change: LocalChange) =>
+    call<LocalView>('PUT', '/v1/local', change),
   me: (s?: Signal) => call<Me>('GET', '/v1/me', undefined, s),
   setBuddy: (buddy: number) => call<unknown>('PUT', '/v1/me/buddy', { buddy }),
 

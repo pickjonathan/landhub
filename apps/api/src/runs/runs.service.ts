@@ -87,6 +87,16 @@ export class RunsService {
     private readonly audit: AuditService,
   ) {}
 
+  private readonly held = new Map<string, number>();
+  /** While a run waits for its person in the middle of a turn, its time doesn't count. Call the result to go on. */
+  hold(id: string): () => void {
+    this.held.set(id, (this.held.get(id) ?? 0) + 1);
+    return () => void ((this.held.get(id) ?? 0) > 1 ? this.held.set(id, (this.held.get(id) as number) - 1) : this.held.delete(id));
+  }
+  isHeld(id: string) {
+    return this.held.has(id);
+  }
+
   // ---- the log
 
   /** Adds to the log of the whole run. A helper's lines carry its run id as `task`. */

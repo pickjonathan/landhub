@@ -60,3 +60,8 @@ vitest.config.*.timestamp*
 # test runs: traces and signed-in sessions
 test-results
 playwright-report
+
+# the desktop app's parts and installers
+apps/desktop/build
+apps/desktop/release
+apps/desktop/adapters/node_modules

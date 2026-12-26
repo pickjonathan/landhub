@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type AgentDraft, toolByMcpName } from '@landhub/shared';
+import { type AgentDraft, toolById, toolByMcpName } from '@landhub/shared';
 import { type AgentRow, AgentsService, mayRun } from '../agents/agents.service';
 import type { Person } from '../auth/people.service';
 import { DbService, type Tx } from '../core/db.service';
@@ -16,7 +16,7 @@ const NOTHING: Standing = { allow: [], alone: [], never: [] };
 export type Verdict = { kind: 'ask' } | { kind: 'allow'; why: string } | { kind: 'refuse'; why: string };
 
 export function judge(tool: string, draft: Pick<AgentDraft, 'tools' | 'approval' | 'visible_to'>, standing: Standing, ownAgent: boolean): Verdict {
-  const t = toolByMcpName(tool);
+  const t = toolByMcpName(tool) ?? toolById(tool);
   if (!t || !draft.tools.includes(t.id)) return { kind: 'refuse', why: 'This agent was not given that tool.' };
   if (standing.never.includes(t.id)) return { kind: 'refuse', why: `“${t.label}” is never allowed here.` };
   if (standing.alone.includes(t.id)) return { kind: 'allow', why: 'Allowed in advance for this webhook.' };

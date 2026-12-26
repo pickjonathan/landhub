@@ -40,6 +40,14 @@ import type { ProviderId } from './tools.js';
  *   DELETE /v1/connections/:provider
  *   GET    /v1/clients                    ClientView[]  MCP clients connected as you
  *   DELETE /v1/clients/:id
+ *
+ * Only in the desktop app (elsewhere these are 404):
+ *   GET    /auth/mode                     { desktop: boolean }   everywhere
+ *   POST   /auth/desktop/ask              DesktopAsk     a browser asks the app to let it in
+ *   GET    /auth/desktop/ask/:id          { state }      `allowed` also signs this browser in
+ *   GET    /v1/local                      LocalView      the coding tools on this computer, and which agent uses which
+ *   PUT    /v1/local                      LocalChange -> LocalView
+ *
  *   GET    /v1/consent/:uid               ConsentView   the page an MCP client's sign-in opens: /connect/:uid
  *   POST   /v1/consent/:uid               { allow: boolean } -> { redirect: string }   (then navigate there)
  */
@@ -66,6 +74,48 @@ export interface Me {
   buddy: number;
   firstVisit: boolean;
   sessionEndsAt: string;
+  /** This is the desktop app: one person, agents on this computer. */
+  desktop?: boolean;
+}
+
+export interface DesktopAsk {
+  id: string;
+  /** Shown in the browser and in the app, so the person can see that it is the same request. */
+  code: string;
+}
+
+/** A coding tool on this computer that speaks the Agent Client Protocol, itself or through an adapter. */
+export interface LocalTool {
+  id: string;
+  name: string;
+  state: 'ready' | 'missing' | 'old';
+  version?: string;
+  /** What to do about it, or what to know. */
+  note?: string;
+  /** Added by the person: the hub can't take its own abilities away. */
+  custom?: boolean;
+}
+export interface LocalChoice {
+  /** A tool's id; absent: the default. */
+  tool?: string;
+  /** Where an agent with file tools works. */
+  folder?: string;
+}
+export interface LocalView {
+  tools: LocalTool[];
+  /** The tool agents run on, unless one has its own. */
+  use: string;
+  agents: Record<string, LocalChoice>;
+  custom: { id: string; name: string; command: string }[];
+  /** A LiteLLM server the tools get their model from, instead of their makers' own service. */
+  gateway: { on: boolean; url: string; model: string; hasKey: boolean };
+}
+export interface LocalChange {
+  use?: string;
+  agent?: { id: string } & LocalChoice;
+  custom?: { name: string; command: string }[];
+  /** `key` is kept when absent. */
+  gateway?: { on: boolean; url: string; model: string; key?: string };
 }
 
 export type AgentStatus = 'review' | 'live' | 'paused';
@@ -86,6 +136,8 @@ export interface AgentView {
   orgName: string;
   mine: boolean;
   via: 'site' | 'mcp' | 'hub';
+  /** In the desktop app: the tool on this computer it runs on, and the folder it works in or still needs. */
+  on?: { tool: string; folder?: string; needsFolder?: boolean };
   /** An example job. */
   example?: string;
   /** Only for the owner. */

@@ -1,0 +1,21 @@
+appId: dev.landhub.desktop
+productName: Agent hub
+directories: { output: release, buildResources: icons }
+files: [dist/**, package.json, '!node_modules/**']
+extraResources:
+  - { from: build/hub, to: hub }
+  - { from: build/web, to: web }
+  - { from: build/postgres, to: postgres }
+  - from: adapters/node_modules
+    to: adapters/node_modules
+    filter: ['**/*', '!**/*.map', '!**/*.d.ts', '!.bin']
+electronLanguages: [en]
+artifactName: Agent-hub-${version}-${arch}.${ext}
+mac:
+  category: public.app-category.productivity
+  # Signed only for this computer. To give the app to others, set a Developer ID here and turn on notarization.
+  identity: '-'
+  hardenedRuntime: false
+  target: [dmg, zip]
+win: { target: nsis }
+linux: { target: AppImage, category: Utility }

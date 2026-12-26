@@ -16,16 +16,20 @@ interface Session {
   me: Me | null | undefined;
   refresh: () => Promise<void>;
   setMe: (me: Me | null) => void;
+  /** The hub inside the desktop app: one person, no companies. */
+  desktop: boolean;
 }
 const Context = createContext<Session>({
   me: undefined,
   refresh: async () => undefined,
   setMe: () => undefined,
+  desktop: false,
 });
 export const useSession = () => useContext(Context);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null | undefined>();
+  const [mode, setMode] = useState(false);
   const refresh = useCallback(async () => {
     try {
       setMe(await api.me());
@@ -40,6 +44,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     whenSignedOut(() => setMe(null));
     void refresh();
   }, [refresh]);
+  useEffect(() => {
+    if (me !== null) return;
+    const stop = new AbortController();
+    api.mode(stop.signal).then(
+      (m) => setMode(m.desktop),
+      () => undefined,
+    );
+    return () => stop.abort();
+  }, [me]);
   // The session ends at a known time: say so then, not at the next click.
   useEffect(() => {
     if (!me) return;
@@ -51,7 +64,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
     return () => clearTimeout(timer);
   }, [me, refresh]);
-  const value = useMemo(() => ({ me, refresh, setMe }), [me, refresh]);
+  const desktop = me?.desktop ?? mode;
+  const value = useMemo(
+    () => ({ me, refresh, setMe, desktop }),
+    [me, refresh, desktop],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

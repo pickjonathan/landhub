@@ -150,4 +150,12 @@ grant select, insert, update, delete on all tables in schema public to hub_app;
 revoke update, delete on audit, run_events from hub_app;
 `,
   },
+  {
+    name: '002-local',
+    sql: /* sql */ `
+-- The desktop app: which coding tool each agent runs on. One row.
+create table local_settings (only_one boolean primary key default true check (only_one), body jsonb not null);
+grant select, insert, update on local_settings to hub_app;
+`,
+  },
 ];

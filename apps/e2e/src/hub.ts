@@ -43,8 +43,16 @@ export class Hub {
     await expect.poll(async () => (last = await this.run(id)).state, { timeout: 45_000, intervals: [300], message: `run ${id} should reach ${states}` }).toMatch(new RegExp(`^(${states.join('|')})$`));
     return last as RunDetail;
   }
-  hook = (input: Partial<EndpointInput>) =>
-    this.call<EndpointCreated>('POST', '/v1/endpoints', { name: 'Test hook', provider: 'signed', lead: 'invoice', allow: [], alone: [], never: [], channels: [], events: [], dailyLimitCents: 500, days: 1, ...input });
+  private hooks: string[] = [];
+  async hook(input: Partial<EndpointInput>) {
+    const made = await this.call<EndpointCreated>('POST', '/v1/endpoints', { name: 'Test hook', provider: 'signed', lead: 'invoice', allow: [], alone: [], never: [], channels: [], events: [], dailyLimitCents: 500, days: 1, ...input });
+    this.hooks.push(made.id);
+    return made;
+  }
+  /** Removes the webhooks this test made: a person can only have 50. */
+  async tidy() {
+    for (const id of this.hooks) await this.http.delete(`/v1/endpoints/${id}`, { headers: { 'x-hub-request': '1' } });
+  }
   async publish(draft: AgentDraft): Promise<AgentView> {
     const d = await this.call<{ id: string }>('POST', '/v1/drafts', { draft });
     return this.call<AgentView>('POST', `/v1/drafts/${d.id}/publish`);
@@ -75,7 +83,9 @@ export const test = base.extend<Record<Who, Hub>>(
       who,
       async ({ playwright, baseURL }: { playwright: typeof import('@playwright/test') & { request: { newContext(o: object): Promise<APIRequestContext> } }; baseURL: string }, use: (h: Hub) => Promise<void>) => {
         const http = await playwright.request.newContext({ baseURL, storageState: stateOf(who) });
-        await use(new Hub(http));
+        const hub = new Hub(http);
+        await use(hub);
+        await hub.tidy();
         await http.dispose();
       },
     ]),

@@ -13,7 +13,12 @@ const PROVIDER = /^\/(oauth\/(?!interaction\/)|\.well-known\/(oauth-authorizatio
 const API = /^\/(v1|auth|oauth|mcp|hooks|health|\.well-known)(\/|$)/;
 
 export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, logger: process.env.NODE_ENV === 'production' ? ['log', 'warn', 'error', 'fatal'] : ['log', 'debug', 'warn', 'error', 'fatal'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+    // Pages keep a stream open: without this, stopping would wait for every one of them.
+    forceCloseConnections: true,
+    logger: process.env.NODE_ENV === 'production' ? ['log', 'warn', 'error', 'fatal'] : ['log', 'debug', 'warn', 'error', 'fatal'],
+  });
   const config = app.get<Config>(CONFIG);
   app.disable('x-powered-by');
   app.set('trust proxy', config.TRUST_PROXY);
@@ -25,10 +30,15 @@ export async function createApp() {
     if (/^\/(v1|auth|oauth)\//.test(req.path)) res.set('cache-control', 'no-store');
     next();
   });
+  if (config.desktop) {
+    // A page elsewhere can point its own name at this computer. It can't make the browser call it by the hub's.
+    const names = new Set(['localhost', '127.0.0.1'].map((h) => `${h}:${new URL(config.origin).port}`));
+    app.use((req: Request, res: Response, next: NextFunction) => (names.has(req.headers.host ?? '') ? next() : void res.status(421).json({ error: 'This hub is only for this computer.' })));
+  }
   // Routes anyone can call without signing in.
   const open = new Limiter(120, 60_000);
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (/^\/(auth|oauth)\//.test(req.path) && !open.allows(req.ip ?? '')) return void res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
+    if (/^\/(auth|oauth)\//.test(req.path) && !/^\/auth\/(mode$|desktop\/)/.test(req.path) && !open.allows(req.ip ?? '')) return void res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
     next();
   });
   // The sign-in server reads its own requests, so it comes before the body parsers.

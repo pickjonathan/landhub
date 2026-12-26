@@ -319,3 +319,41 @@ body,
     white-space: nowrap;
   }
 }
+
+/* the desktop app */
+.code-big {
+  font:
+    700 56px/1.1 ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  margin: 10px 0 18px;
+}
+.who-uses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 22px 26px;
+  align-items: start;
+}
+.one-agent {
+  display: grid;
+  gap: 14px;
+}
+.settle > .caution {
+  margin-top: 16px;
+}
+.obody .tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  min-height: 48px;
+}
+.obody .tick input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--rust);
+}
+.settle > .grid {
+  margin-top: 18px;
+}

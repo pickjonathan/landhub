@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Face } from '../characters/Face';
 import type { LooseLook } from '../characters/faces';
+import { useSession } from '../lib/session';
 
 const C = ({ children }: { children: ReactNode }) => <code>{children}</code>;
 const Peek = ({
@@ -114,18 +115,61 @@ const LAYERS: [string, string, [string, string, string][]][] = [
   ],
 ];
 
+/** What is different in the desktop app, by the box it replaces. Undefined: that part isn't in it. */
+const DESKTOP: Record<string, [string, string, string] | undefined> = {
+  'Webhook intake': [
+    'Webhook intake',
+    'Checks each event’s signature, drops repeats and queues the rest. Only while the app is open.',
+    'NestJS',
+  ],
+  'Sign-in server': [
+    'Sign-in server',
+    'OAuth 2.1 with PKCE for MCP clients. You let each browser in from the app.',
+    'oidc-provider',
+  ],
+  Registry: ['Registry', 'Your agents and their versions.', 'Postgres'],
+  'Hosted agents': [
+    'Agents',
+    'Each run is a session of Claude Code, Codex or another tool you installed, with only the abilities that agent was given.',
+    'Agent Client Protocol',
+  ],
+  Store: [
+    'Store',
+    'Agents, grants and runs, in the app’s own database.',
+    'Postgres',
+  ],
+};
+const PLACES: Record<string, [string, string]> = {
+  'Public edge': ['Edge', 'The part other programs on this computer reach.'],
+  Execution: ['Execution', 'The coding tools you already have.'],
+};
+const layersFor = (desktop: boolean): typeof LAYERS =>
+  !desktop
+    ? LAYERS
+    : LAYERS.map(([name, what, boxes]) => [
+        ...(PLACES[name] ?? ([name, what] as [string, string])),
+        boxes
+          .filter(([h]) => h !== 'Partner agents')
+          .map((b) => DESKTOP[b[0]] ?? b),
+      ]);
+
 export function Layers() {
+  const { desktop } = useSession();
   return (
     <section id="parts" className="band">
       <div className="in">
         <Peek look={{ shape: 'square', color: 'sky', extra: 'cap' }} />
-        <h2>Four layers, and only one faces the internet</h2>
+        <h2>
+          {desktop
+            ? 'Four layers, all on this computer'
+            : 'Four layers, and only one faces the internet'}
+        </h2>
         <p className="lead">
           A caller’s token stops at the gateway. Agents get their own token for
           one run, so a compromised agent can’t replay a person’s sign-in.
         </p>
         <div id="planes">
-          {LAYERS.map(([name, what, boxes]) => (
+          {layersFor(desktop).map(([name, what, boxes]) => (
             <div className="plane" key={name}>
               <div>
                 <h3>{name}</h3>
@@ -149,6 +193,7 @@ export function Layers() {
 }
 
 export function Identity() {
+  const { desktop } = useSession();
   const origin = window.location.origin;
   return (
     <section id="identity" className="band">
@@ -163,12 +208,16 @@ export function Identity() {
             <span className="big">15 min</span>
             <h3>Client to hub</h3>
             <p>
-              Issued after you sign in with your own company. Only valid at the
-              hub, and useless the moment you disconnect the client.
+              Issued after{' '}
+              {desktop
+                ? 'you let the browser in from the app'
+                : 'you sign in with your own company'}
+              . Only valid at the hub, and useless the moment you disconnect the
+              client.
             </p>
             <pre tabIndex={0}>{`{
   "sub": "user_…",
-  "org": "northwind",
+  "org": "${desktop ? 'local' : 'northwind'}",
   "aud": "${origin}/mcp",
   "scope": "agents:read agents:run"
 }`}</pre>
@@ -197,15 +246,17 @@ export function Identity() {
             <pre tabIndex={0}>{`tool call: slack_post
 approved: these exact arguments
 
-account: northwind / you / slack
+account: ${desktop ? '' : 'northwind / '}you / slack
 if missing: ask you to connect it
 never: fall back to a shared bot`}</pre>
           </div>
         </div>
         <p className="note">
           One agent serving many people keeps them apart because identity lives
-          in the run, not in the agent. Each run is its own session, in its own
-          sandbox, under the name of the person it works for.
+          in the run, not in the agent. Each run is its own session
+          {desktop
+            ? ', and an agent without file tools gets no shell and an empty folder.'
+            : ', in its own sandbox, under the name of the person it works for.'}
         </p>
       </div>
     </section>
@@ -240,6 +291,7 @@ function Rows({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 }
 
 export function RunStates() {
+  const { desktop } = useSession();
   return (
     <section id="runs" className="band" style={{ background: 'var(--rose)' }}>
       <div className="in">
@@ -249,8 +301,10 @@ export function RunStates() {
         />
         <h2>A run outlives the connection that started it</h2>
         <p className="lead">
-          Runs are stored before anyone gets an ID. Close the laptop: the hub
-          carries on, and waits for you when it has to.
+          Runs are stored before anyone gets an ID.{' '}
+          {desktop
+            ? 'Close the app: a run that was working goes on when you open it again.'
+            : 'Close the laptop: the hub carries on, and waits for you when it has to.'}
         </p>
         <Rows
           head={[
@@ -270,7 +324,7 @@ export function RunStates() {
               'Waiting for approval',
               <C>input_required</C>,
               <C>INPUT_REQUIRED</C>,
-              'You approve or decline exactly what would go out. The sandbox sleeps meanwhile.',
+              `You approve or decline exactly what would go out. ${desktop ? 'The agent’s turn ends if you take longer, and goes on after your answer.' : 'The sandbox sleeps meanwhile.'}`,
             ],
             [
               'Waiting for an account',

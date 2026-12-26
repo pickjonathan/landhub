@@ -4,6 +4,7 @@
 #   Keycloak  stands in for the companies' own identity providers: one realm per company
 #   Dex       the broker: the hub trusts one issuer, however many companies join
 #   Postgres  the hub's store
+#   LiteLLM   the door to the models, by default the Ollama on this machine; starts with `pnpm models:up`
 name: landhub
 services:
   postgres:
@@ -36,4 +37,22 @@ services:
     ports: ['127.0.0.1:45556:5556']
     volumes: ['./dex.yaml:/etc/dex/config.yaml:ro', 'dex:/var/dex']
     depends_on: { keycloak: { condition: service_healthy } }
+  litellm:
+    profiles: [models]
+    image: ghcr.io/berriai/litellm:v1.114.3@sha256:7a0601d48a654c4712630e5aa91a3c1cf65194b5dbf9d91a29922e91a064021a
+    command: [--config, /app/config.yaml, --port, '4000']
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      LITELLM_MODEL: ${LITELLM_MODEL:-ollama_chat/qwen3.8:latest}
+      OLLAMA_API_BASE: ${OLLAMA_API_BASE:-http://host.docker.internal:11434}
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+      DISABLE_ADMIN_UI: 'True'
+    extra_hosts: ['host.docker.internal:host-gateway']
+    ports: ['127.0.0.1:44000:4000']
+    volumes: ['./litellm.yaml:/app/config.yaml:ro']
+    healthcheck:
+      test: ['CMD', 'python3', '-c', "import urllib.request as u; u.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
 volumes: { pg: {}, dex: {} }

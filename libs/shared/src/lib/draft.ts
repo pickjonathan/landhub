@@ -1,5 +1,5 @@
 import { COLOR_NAMES, EXTRAS, SHAPES, type Look } from './look.js';
-import { TOOLS, toolById } from './tools.js';
+import { toolById, toolsFor } from './tools.js';
 
 export type Runtime = 'instructions' | 'a2a';
 export type Approval = 'always' | 'never';
@@ -120,26 +120,28 @@ export const writeTools = (draft: Pick<AgentDraft, 'tools'>) => draft.tools.map(
  * Everything wrong with a draft, as sentences a person or a model can act on. Empty means it can be published.
  * The name being taken is checked by the server, which knows every agent.
  */
-export function draftProblems(d: AgentDraft): string[] {
+export function draftProblems(d: AgentDraft, desktop = false): string[] {
   const e: string[] = [];
+  const available = toolsFor(desktop).map((t) => t.id);
   if (d.name.trim().length < 3 || d.name.length > 40 || !slugOf(d.name)) e.push('Give it a name of 3 to 40 characters, with letters or digits.');
   if (d.description.trim().length < 20) e.push('Say what it does in at least 20 characters, so clients can find it.');
   if (d.description.length > 160) e.push('Keep the description to 160 characters.');
   if (d.runs === 'instructions') {
     if (d.instructions.trim().length < 40) e.push('Write at least 40 characters of instructions.');
     if (d.instructions.length > 4000) e.push('Keep the instructions to 4,000 characters.');
-  } else if (d.runs === 'a2a') {
+  } else if (d.runs === 'a2a' && desktop) e.push('In the desktop app every agent runs on this computer, so “runs” must be instructions.');
+  else if (d.runs === 'a2a') {
     const why = cardUrlProblem(d.card_url);
     if (why) e.push(why);
     if (d.tools.length) e.push('An agent you host brings its own tools. Leave “tools” empty.');
   } else e.push('“runs” must be instructions or a2a.');
   if (SECRET.test(`${d.instructions} ${d.description} ${d.card_url}`))
     e.push('This contains what looks like a secret key. Remove it; people connect their own accounts instead.');
-  const odd = d.tools.filter((t) => !toolById(t));
-  if (odd.length) e.push(`Unknown tool: ${odd.join(', ')}. Available: ${TOOLS.map((t) => t.id).join(', ')}.`);
+  const odd = d.tools.filter((t) => !available.includes(t));
+  if (odd.length) e.push(`Unknown tool: ${odd.join(', ')}. Available: ${available.join(', ')}.`);
   if (!isIn(['always', 'never'], d.approval)) e.push('“approval” must be always or never.');
   if (!isIn(['me', 'org', 'public'], d.visible_to)) e.push('“visible_to” must be me, org or public.');
-  if (d.approval === 'never' && writeTools(d).length && d.visible_to !== 'me')
+  if (!desktop && d.approval === 'never' && writeTools(d).length && d.visible_to !== 'me')
     e.push('An agent other people run must ask before it sends or changes anything.');
   if (!(Number.isInteger(d.max_minutes) && d.max_minutes >= 1 && d.max_minutes <= 120)) e.push('Set the longest run between 1 and 120 minutes.');
   if (!(Number.isInteger(d.max_cost_cents) && d.max_cost_cents >= 1 && d.max_cost_cents <= 2000))

@@ -1,0 +1,9 @@
+{
+  "name": "@landhub/acp-adapters",
+  "private": true,
+  "description": "The ACP adapters the desktop app ships. Installed with npm, without the optional parts: each adapter's own copy of the coding tool, which the app replaces with the one on the person's computer.",
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.119.2",
+    "@agentclientprotocol/codex-acp": "2.18.0"
+  }
+}

@@ -6,6 +6,7 @@ import { api, HttpError, loginUrl, reason, safePath } from '../lib/api';
 import { useSession } from '../lib/session';
 import { Err } from '../ui/bits';
 import { usePageHeading } from '../ui/hooks';
+import { AskApp } from './AskApp';
 import { Bar, Gate } from './Gate';
 
 /** Why a sign-in came back without anybody. */
@@ -31,6 +32,11 @@ const TRY = import.meta.env.DEV
 const LOOKS_RIGHT = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export function Login() {
+  const { desktop } = useSession();
+  return desktop ? <AskApp /> : <CompanyLogin />;
+}
+
+function CompanyLogin() {
   const { me } = useSession();
   const [query] = useSearchParams();
   const back = safePath(query.get('return'));

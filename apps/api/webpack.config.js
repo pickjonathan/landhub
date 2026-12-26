@@ -2,6 +2,8 @@ const { NxAppWebpackPlugin } = require('@nx/webpack/app-plugin');
 const { join } = require('path');
 
 module.exports = {
+  // Some packages point to source maps of sources they don't ship.
+  ignoreWarnings: [/Failed to parse source map/],
   output: {
     path: join(__dirname, 'dist'),
     clean: true,

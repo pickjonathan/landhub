@@ -10,7 +10,7 @@ import {
   slugOf,
   toDraft,
   toolById,
-  TOOLS,
+  toolsFor,
   VISIBILITY_LABEL,
   type AgentDraft,
   type AgentView,
@@ -42,6 +42,7 @@ export function MayDo({
   draft: AgentDraft;
   orgName: string;
 }) {
+  const { desktop } = useSession();
   const tools = d.tools.map(toolById).filter((t) => t !== undefined);
   return (
     <ul>
@@ -68,8 +69,12 @@ export function MayDo({
         </li>
       )}
       <li>
-        Who can run it
-        <span>{VISIBILITY_LABEL(orgName)[d.visible_to] ?? d.visible_to}</span>
+        {desktop ? 'Where it runs' : 'Who can run it'}
+        <span>
+          {desktop
+            ? 'on this computer'
+            : (VISIBILITY_LABEL(orgName)[d.visible_to] ?? d.visible_to)}
+        </span>
       </li>
       <li>
         Limits per run
@@ -84,7 +89,7 @@ export function MayDo({
 const cap = (k: string) => (k === 'none' ? 'nothing extra' : k);
 
 export function Create({ onRun }: { onRun: (id: string) => void }) {
-  const { me } = useSession();
+  const { me, desktop } = useSession();
   const { agents, reload } = useAgents();
   const navigate = useNavigate();
   const [d, setD] = useState<AgentDraft>(DRAFT_TEMPLATES[0].draft);
@@ -96,7 +101,7 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
   const { busy, error, act, setError } = useAction();
   const name = useRef<HTMLInputElement>(null);
   const orgName = me?.org.name ?? 'your company';
-  const problems = [...draftProblems(d), ...refusals];
+  const problems = [...draftProblems(d, desktop), ...refusals];
 
   // What was written before signing in.
   useEffect(() => {
@@ -133,7 +138,9 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
         const saved = await api.saveDraft(d, editing?.id);
         if (saved.problems.length)
           setRefusals(
-            saved.problems.filter((p) => !draftProblems(d).includes(p)),
+            saved.problems.filter(
+              (p) => !draftProblems(d, desktop).includes(p),
+            ),
           );
         else setMode({ at: 'confirm', saved });
       } catch (e) {
@@ -221,11 +228,14 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
                     {start === '' && (
                       <option value="">What you have here</option>
                     )}
-                    {DRAFT_TEMPLATES.map((t, i) => (
-                      <option key={t.label} value={i}>
-                        {t.label}
-                      </option>
-                    ))}
+                    {DRAFT_TEMPLATES.map(
+                      (t, i) =>
+                        !(desktop && t.draft.runs === 'a2a') && (
+                          <option key={t.label} value={i}>
+                            {t.label}
+                          </option>
+                        ),
+                    )}
                   </select>
                 </label>
                 <label htmlFor="a-name">
@@ -239,25 +249,27 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
                     onChange={(e) => change({ name: e.target.value })}
                   />
                 </label>
-                <label htmlFor="a-runs">
-                  How it runs
-                  <select
-                    id="a-runs"
-                    value={d.runs}
-                    onChange={(e) =>
-                      change(
-                        e.target.value === 'a2a'
-                          ? { runs: 'a2a', tools: [] }
-                          : { runs: 'instructions' },
-                      )
-                    }
-                  >
-                    <option value="instructions">
-                      The hub runs your instructions
-                    </option>
-                    <option value="a2a">You host it, over A2A</option>
-                  </select>
-                </label>
+                {!desktop && (
+                  <label htmlFor="a-runs">
+                    How it runs
+                    <select
+                      id="a-runs"
+                      value={d.runs}
+                      onChange={(e) =>
+                        change(
+                          e.target.value === 'a2a'
+                            ? { runs: 'a2a', tools: [] }
+                            : { runs: 'instructions' },
+                        )
+                      }
+                    >
+                      <option value="instructions">
+                        The hub runs your instructions
+                      </option>
+                      <option value="a2a">You host it, over A2A</option>
+                    </select>
+                  </label>
+                )}
                 <label className="w" htmlFor="a-desc">
                   What it does
                   <small>Clients find the agent by this sentence.</small>
@@ -300,11 +312,13 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
                     <legend>
                       What it may use
                       <small>
-                        Always with the account of the person running it.
+                        {desktop
+                          ? 'With your own accounts. File tools work in one folder, which you choose in Settings.'
+                          : 'Always with the account of the person running it.'}
                       </small>
                     </legend>
                     <div className="ticks">
-                      {TOOLS.map((t) => (
+                      {toolsFor(desktop).map((t) => (
                         <label key={t.id} htmlFor={`t-${t.id}`}>
                           <input
                             type="checkbox"
@@ -340,26 +354,29 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
                     <option value="never">Go ahead without asking</option>
                   </select>
                 </label>
-                <label htmlFor="a-see">
-                  Who can run it
-                  <select
-                    id="a-see"
-                    value={d.visible_to}
-                    onChange={(e) =>
-                      change({
-                        visible_to: e.target.value as AgentDraft['visible_to'],
-                      })
-                    }
-                  >
-                    {Object.entries(VISIBILITY_LABEL(orgName)).map(
-                      ([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </label>
+                {!desktop && (
+                  <label htmlFor="a-see">
+                    Who can run it
+                    <select
+                      id="a-see"
+                      value={d.visible_to}
+                      onChange={(e) =>
+                        change({
+                          visible_to: e.target
+                            .value as AgentDraft['visible_to'],
+                        })
+                      }
+                    >
+                      {Object.entries(VISIBILITY_LABEL(orgName)).map(
+                        ([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                )}
                 <label htmlFor="a-min">
                   Longest run, in minutes
                   <input
@@ -406,8 +423,10 @@ export function Create({ onRun }: { onRun: (id: string) => void }) {
                     </h3>
                     <p>
                       {mode.at === 'confirm'
-                        ? `Signed in as ${me?.name} at ${orgName}.`
-                        : `${editing ? `Editing version ${editing.version}` : 'Draft'}, runs ${d.runs === 'a2a' ? 'on your servers' : 'on the hub'} as the person who starts it`}
+                        ? desktop
+                          ? 'It will run on this computer, as you.'
+                          : `Signed in as ${me?.name} at ${orgName}.`
+                        : `${editing ? `Editing version ${editing.version}` : 'Draft'}, ${desktop ? 'runs on this computer as you' : `runs ${d.runs === 'a2a' ? 'on your servers' : 'on the hub'} as the person who starts it`}`}
                     </p>
                   </div>
                   <Face

@@ -58,7 +58,7 @@ export function Connected({ me }: { me: Me }) {
             </div>
             <p>$ connect {window.location.origin}/mcp</p>
             {ok ? (
-              <p className="ok">✓ Connected as {me.email}</p>
+              <p className="ok">✓ Connected as {me.email || me.name}</p>
             ) : (
               data && <p style={{ color: '#ff8a6e' }}>✗ Not connected</p>
             )}
@@ -89,7 +89,7 @@ export function Connected({ me }: { me: Me }) {
           <dl className="facts">
             {[
               ['Client', latest.name],
-              ['Signed in as', me.email],
+              ['Signed in as', me.email || me.name],
               ['Connected', when(latest.connectedAt)],
               ['Access', 'Renews every 15 minutes until you disconnect it'],
             ].map(([a, b]) => (

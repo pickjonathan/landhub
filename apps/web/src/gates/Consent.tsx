@@ -55,8 +55,11 @@ export function Consent({ me }: { me: Me }) {
       ) : (
         <>
           <p className="lead">
-            It wants to use the hub as {data.user.name} at {data.user.org} (
-            {data.user.email}).
+            It wants to use the hub as {data.user.name}
+            {data.user.email
+              ? ` at ${data.user.org} (${data.user.email})`
+              : ', on this computer'}
+            .
           </p>
           <dl className="facts">
             <div>

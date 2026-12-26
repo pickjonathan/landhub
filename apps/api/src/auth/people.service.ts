@@ -43,10 +43,10 @@ export class PeopleService {
     return r;
   }
 
-  async startSession(userId: string, firstVisit: boolean) {
+  async startSession(userId: string, firstVisit: boolean, hours = SESSION_HOURS) {
     const token = randomId('hs', 32);
     await this.db.query(`delete from web_sessions where expires_at < now()`);
-    await this.db.query(`insert into web_sessions (token_hash, user_id, first_visit, expires_at) values ($1,$2,$3, now() + make_interval(hours => $4))`, [hashHex(token), userId, firstVisit, SESSION_HOURS]);
+    await this.db.query(`insert into web_sessions (token_hash, user_id, first_visit, expires_at) values ($1,$2,$3, now() + make_interval(hours => $4))`, [hashHex(token), userId, firstVisit, hours]);
     return token;
   }
 

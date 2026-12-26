@@ -58,13 +58,17 @@ step "the model"
 # From the environment, or .env. The key goes straight into the cluster: the hub never has it.
 setting() { local v="${!1:-}"; [ -n "$v" ] || v=$(sed -n "s/^$1=//p" .env 2>/dev/null | tail -1); printf '%s' "${v:-${2:-}}"; }
 PROVIDER=$(setting MODEL_PROVIDER stub); MODEL=$(setting MODEL_NAME); KEY=$(setting MODEL_API_KEY); BASE=$(setting MODEL_BASE_URL)
-STUB=http://landhub-host.kagent.svc.cluster.local:4310/v1
+HERE=http://landhub-host.kagent.svc.cluster.local
 case "$PROVIDER" in
-  stub) PROVIDER=OpenAI MODEL=scripted KEY=dev-stub EXTRA="openAI: { baseUrl: \"$STUB\", apiFormat: chatCompletions }"; echo "a scripted stand-in, not a real model: set MODEL_PROVIDER for one" ;;
+  stub) PROVIDER=OpenAI MODEL=scripted KEY=dev-stub EXTRA="openAI: { baseUrl: \"$HERE:4310/v1\", apiFormat: chatCompletions }"; echo "a scripted stand-in, not a real model: set MODEL_PROVIDER for one" ;;
+  LiteLLM)
+    KEY=$(setting LITELLM_MASTER_KEY); [ -n "$KEY" ] || { echo "no LITELLM_MASTER_KEY: run pnpm setup:env" >&2; exit 1; }
+    docker compose --env-file .env -f deploy/dev/compose.yaml --profile models up -d --wait litellm
+    PROVIDER=OpenAI MODEL=${MODEL:-hub} EXTRA="openAI: { baseUrl: \"${BASE:-$HERE:44000/v1}\", apiFormat: chatCompletions }"; echo "through LiteLLM: $(setting LITELLM_MODEL "the default in deploy/dev/compose.yaml")" ;;
   Anthropic) MODEL=${MODEL:-claude-opus-5-6}; EXTRA=${BASE:+"anthropic: { baseUrl: \"$BASE\" }"} ;;
   OpenAI) [ -n "$MODEL" ] || { echo "set MODEL_NAME" >&2; exit 1; }; EXTRA=${BASE:+"openAI: { baseUrl: \"$BASE\" }"} ;;
-  Ollama) [ -n "$MODEL" ] && [ -n "$BASE" ] || { echo "set MODEL_NAME and MODEL_BASE_URL" >&2; exit 1; }; KEY=${KEY:-unused}; EXTRA="ollama: { host: \"$BASE\" }" ;;
-  *) echo "MODEL_PROVIDER must be stub, Anthropic, OpenAI or Ollama" >&2; exit 1 ;;
+  Ollama) echo "Ollama is reached through LiteLLM: set MODEL_PROVIDER=LiteLLM and LITELLM_MODEL=ollama_chat/<model>" >&2; exit 1 ;;
+  *) echo "MODEL_PROVIDER must be stub, LiteLLM, Anthropic or OpenAI" >&2; exit 1 ;;
 esac
 [ -n "$KEY" ] || { echo "set MODEL_API_KEY" >&2; exit 1; }
 k apply -f - <<M
@@ -100,4 +104,10 @@ clusters: [{ name: landhub, cluster: { server: "$SERVER", certificate-authority-
 users: [{ name: landhub, user: { token: "$TOKEN" } }]
 contexts: [{ name: landhub, context: { cluster: landhub, user: landhub, namespace: kagent } }]
 K
+if [ -n "$(k get agents -n kagent -l app.kubernetes.io/managed-by=landhub -o name)" ]; then
+  step "running agents take over the settings"
+  # Until an agent is rebuilt, kagent goes on answering with the old model.
+  sleep 3
+  k wait agents -n kagent -l app.kubernetes.io/managed-by=landhub --for=condition=Ready --timeout=600s
+fi
 echo "ready: controller http://127.0.0.1:48083, UI http://127.0.0.1:48082"

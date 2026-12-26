@@ -10,19 +10,23 @@ import { api } from '../lib/api';
 import { useAgents } from '../lib/agents';
 import { when } from '../lib/story';
 import { Office } from '../office/Office';
+import { LocalTools } from './LocalTools';
 import { Err, Icon, Party, Wait } from '../ui/bits';
 import { useAction, useLoad, usePageHeading } from '../ui/hooks';
 
 export function Settings({ me }: { me: Me }) {
-  const heading = usePageHeading('Connected accounts');
+  const heading = usePageHeading(
+    me.desktop ? 'Settings' : 'Connected accounts',
+  );
   const connections = useLoad(api.connections, me.id);
   const clients = useLoad(api.clients, me.id);
   return (
     <Office
       heading={heading}
-      title="Connected accounts"
-      sum={`What agents may use as ${me.name}, and which clients may use the hub as you.`}
+      title={me.desktop ? 'Settings' : 'Connected accounts'}
+      sum={`${me.desktop ? 'Where agents run, what' : 'What'} agents may use as ${me.name}, and which clients may use the hub as you.`}
     >
+      {me.desktop && <LocalTools />}
       <section className="settle">
         <h2>Accounts agents use as you</h2>
         <p className="lead">
@@ -45,8 +49,13 @@ export function Settings({ me }: { me: Me }) {
       <section className="settle">
         <h2>MCP clients connected as you</h2>
         <p className="lead">
-          Each can use the hub in your name until you disconnect it. Lost a
-          device? <Link to="/signout">Sign out everywhere</Link>.
+          Each can use the hub in your name until you disconnect it.
+          {!me.desktop && (
+            <>
+              {' '}
+              Lost a device? <Link to="/signout">Sign out everywhere</Link>.
+            </>
+          )}
         </p>
         <Err>{clients.error}</Err>
         {!clients.data && !clients.error && <Wait />}
