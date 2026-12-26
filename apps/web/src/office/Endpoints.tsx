@@ -162,7 +162,7 @@ function Endpoint({
         <GrantFields value={e} busy={busy} onChange={patch} />
         <div className="wide">
           <h4>Its address</h4>
-          <Code text={e.url} wrap />
+          <Code text={e.url} line />
           <p className="fine" style={{ marginTop: 8 }}>
             The address alone starts nothing: every event has to carry a valid
             signature.
@@ -733,11 +733,11 @@ function JustMade({
         about it
       </h3>
       <h4>Address</h4>
-      <Code text={e.url} wrap />
+      <Code text={e.url} line />
       {e.secret && (
         <>
           <h4>Signing secret</h4>
-          <Code text={e.secret} wrap />
+          <Code text={e.secret} line />
           <p>
             <b>Copy it now.</b> The hub won’t show it again.
           </p>

@@ -93,7 +93,7 @@ export class McpService {
   }
   private readonly needRun: ScopeChallengeHandler = async ({ request, authInfo }) => {
     const have = authInfo?.scopes ?? [];
-    const id = String((request.params as { arguments?: { agent?: unknown } })?.arguments?.agent ?? '');
+    const id = String((request.params as { arguments?: { agent_id?: unknown } })?.arguments?.agent_id ?? '');
     if (have.includes(SCOPE_RUN) || have.includes(agentScope(id))) return undefined;
     const caller = authInfo?.extra?.caller as Caller;
     const exists = await this.agents.runnable(id, caller.person).then(() => true, () => false);
@@ -172,14 +172,14 @@ export class McpService {
       {
         title: 'Run an agent',
         description: 'Start an agent for this person and wait briefly for its answer. If it takes longer you get a run id for get_run.',
-        inputSchema: z.object({ agent: z.string().max(60).describe('An id from find_agents'), input: z.string().min(1).max(20_000).describe('What to do, in full sentences, with everything the agent needs to know'), idempotency_key: z.string().max(200).optional().describe('Send the same key when you retry, so the work is not done twice') }),
+        inputSchema: z.object({ agent_id: z.string().max(60).describe('An id from find_agents'), task: z.string().min(1).max(20_000).describe('What to do, in full sentences, with everything the agent needs to know'), idempotency_key: z.string().max(200).optional().describe('Send the same key when you retry, so the work is not done twice') }),
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
         scopeChallenge: this.needRun,
       },
-      ({ agent, input, idempotency_key }, ctx) =>
+      ({ agent_id, task, idempotency_key }, ctx) =>
         this.tried(async () => {
           this.starts.hit(person.id);
-          const run = await this.runs.start(person, { agent: await this.agents.runnable(agent, person), input, source: 'mcp', clientId, idempotencyKey: idempotency_key, trigger: { k: 'trigger', src: 'plug', from: person.name, where: clientName, text: input.trim() } });
+          const run = await this.runs.start(person, { agent: await this.agents.runnable(agent_id, person), input: task, source: 'mcp', clientId, idempotencyKey: idempotency_key, trigger: { k: 'trigger', src: 'plug', from: person.name, where: clientName, text: task.trim() } });
           return this.followed(person, run.id, WAIT_MS, ctx.mcpReq.signal);
         }),
     );
@@ -189,14 +189,14 @@ export class McpService {
       {
         title: 'Look at a run',
         description: 'The state of a run, its answer when it is finished, and what it asks the person.',
-        inputSchema: z.object({ run: RunId, wait_seconds: z.number().int().min(0).max(25).optional().describe('Wait this long for news') }),
+        inputSchema: z.object({ run_id: RunId, wait_seconds: z.number().int().min(0).max(25).optional().describe('Wait this long for news') }),
         annotations: { readOnlyHint: true },
         scopeChallenge: this.need(SCOPE_READ),
       },
-      ({ run, wait_seconds = 0 }, ctx) =>
+      ({ run_id, wait_seconds = 0 }, ctx) =>
         this.tried(async () => {
-          await readable(run);
-          return this.followed(person, run, wait_seconds * 1000, ctx.mcpReq.signal);
+          await readable(run_id);
+          return this.followed(person, run_id, wait_seconds * 1000, ctx.mcpReq.signal);
         }),
     );
 
@@ -205,11 +205,11 @@ export class McpService {
       {
         title: 'Answer a run',
         description: 'Pass on the person’s answer to a question a run asked. For an approval, the person is asked directly by their client or on the hub’s page; you can’t answer it for them.',
-        inputSchema: z.object({ run: RunId, question: z.string().max(60).describe('The id of the question, from get_run'), answer: z.string().max(4000).optional().describe('The person’s own words, for a question') }),
+        inputSchema: z.object({ run_id: RunId, question_id: z.string().max(60).describe('The id of the question, from get_run'), answer: z.string().max(4000).optional().describe('The person’s own words, for a question') }),
         annotations: { readOnlyHint: false, destructiveHint: false },
         scopeChallenge: this.need(SCOPE_READ),
       },
-      ({ run: id, question, answer }, ctx) =>
+      ({ run_id: id, question_id: question, answer }, ctx) =>
         this.tried(async () => {
           const run = await readable(id);
           if (!scopes.includes(SCOPE_RUN) && !scopes.includes(agentScope(run.agent))) throw new HubError(403, 'This client may read runs, but not answer them.');
@@ -245,13 +245,13 @@ export class McpService {
       {
         title: 'Create a webhook',
         description: `Make a private webhook address whose events start one agent for this person, also while they are away. It starts with no permission to act alone: every change waits for the person, who can loosen that on the hub's site.`,
-        inputSchema: z.object({ name: z.string().min(1).max(60), agent: z.string().max(60).describe('The agent that gets the events'), provider: z.enum(['github', 'signed']).describe('github, or signed for any service that can sign with Standard Webhooks. Slack webhooks are made on the site.'), events: z.array(z.string().max(200)).max(50).optional().describe('Only these event types'), days: z.number().int().min(1).max(90).optional() }),
+        inputSchema: z.object({ name: z.string().min(1).max(60), agent_id: z.string().max(60).describe('The agent that gets the events, an id from find_agents'), provider: z.enum(['github', 'signed']).describe('github, or signed for any service that can sign with Standard Webhooks. Slack webhooks are made on the site.'), events: z.array(z.string().max(200)).max(50).optional().describe('Only these event types'), days: z.number().int().min(1).max(90).optional() }),
         annotations: { readOnlyHint: false, destructiveHint: false },
         scopeChallenge: this.need(SCOPE_WRITE),
       },
-      ({ name, agent, provider, events, days }) =>
+      ({ name, agent_id, provider, events, days }) =>
         this.tried(async () => {
-          const e = await this.endpoints.create(person, EndpointFields.parse({ name, provider, lead: agent, events, days }));
+          const e = await this.endpoints.create(person, EndpointFields.parse({ name, provider, lead: agent_id, events, days }));
           // The secret would end up in a conversation's history, so it is only shown on the site.
           return say(`Webhook “${e.name}” is ready: ${e.url}\n${person.name} finds its signing secret, helpers and permissions at ${this.config.origin}/activity.`, { id: e.id, url: e.url, expires_at: e.expiresAt });
         }),

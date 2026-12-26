@@ -101,6 +101,15 @@ body,
 .askbox.made .code {
   margin-top: 0;
 }
+.code.line {
+  padding: 20px 110px 20px 16px;
+}
+.code.line pre {
+  padding-top: 0;
+}
+.settle .empty {
+  margin-top: 18px;
+}
 .code.wrap pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

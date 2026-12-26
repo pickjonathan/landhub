@@ -11,6 +11,12 @@ import { useAgents, type AgentRef } from '../lib/agents';
 import { clockSeconds, span, type Step } from '../lib/story';
 import { Icon } from '../ui/bits';
 
+/** The hub's own words for a sender without a name, at the start of a line. Real names stay as they are: "priya" is not "Priya". */
+const asStart = (s: string) =>
+  /^(a service|a webhook|someone)$/.test(s)
+    ? s[0].toUpperCase() + s.slice(1)
+    : s;
+
 export function Blocks({ blocks }: { blocks: ArtifactBlock[] }) {
   return blocks.map((b, i) => {
     if ('h' in b) return <h4 key={i}>{b.h}</h4>;
@@ -104,10 +110,10 @@ function tellStep(
   switch (e.k) {
     case 'trigger':
       return [
-        `${e.from || 'Someone'} started it`,
+        `${asStart(e.from || 'someone')} started it`,
         BLUE,
         <div className="say">
-          <b>{e.where}</b>
+          <b>{asStart(e.where)}</b>
           <p>{e.text}</p>
         </div>,
       ];

@@ -98,12 +98,15 @@ export const Code = ({
   text,
   id,
   wrap,
+  line,
 }: {
   text: string;
   id?: string;
   wrap?: boolean;
+  /** One short value: the button sits beside it, not above. */
+  line?: boolean;
 }) => (
-  <div className={wrap ? 'code wrap' : 'code'}>
+  <div className={line ? 'code wrap line' : wrap ? 'code wrap' : 'code'}>
     <CopyButton text={text} />
     <pre id={id} tabIndex={0}>
       {text}
