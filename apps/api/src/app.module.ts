@@ -12,6 +12,7 @@ import { PeopleService } from './auth/people.service';
 import { SessionGuard } from './auth/session';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
+import { SlackNames } from './connections/slack-names';
 import { AuditService } from './core/audit.service';
 import { CONFIG, loadConfig } from './core/config';
 import { DbService } from './core/db.service';
@@ -37,7 +38,7 @@ import { ToolServer } from './tools/tool-server';
     { provide: CONFIG, useFactory: () => loadConfig() },
     DbService, AuditService, KeysService, PeopleService, DexService, OAuthService,
     KagentDeployer, PartnerClient, AgentsService, RunsService, PolicyService, ApprovalsService, LocalService, RunWorker,
-    ConnectionsService, Toolbox, ToolServer, EndpointsService, McpService,
+    ConnectionsService, SlackNames, Toolbox, ToolServer, EndpointsService, McpService,
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_FILTER, useClass: HubErrorFilter },
   ],

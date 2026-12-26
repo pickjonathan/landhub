@@ -32,6 +32,7 @@ test('Slack: answers alone where that was allowed in advance, and never answers 
   const words = unique('All good');
   const id = await run(await request.post(hook.url, slackEvent(signingSecret, { text: `<@U0HUB> Tell #launch ${words}` })));
   const done = await mira.until(id, 'completed');
+  expect(done.events[0]).toMatchObject({ k: 'trigger', from: 'Theo', where: '#launch' });
   expect(done.events.some((e) => e.k === 'ask')).toBe(false);
   expect((await sent()).filter((s) => s.text === words)).toHaveLength(1);
   expect(await (await request.post(hook.url, slackEvent(signingSecret, { text: 'hello', bot_id: 'B1' }))).json()).toHaveProperty('ignored');

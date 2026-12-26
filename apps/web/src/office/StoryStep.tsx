@@ -10,6 +10,7 @@ import { GREY, tint } from '../characters/faces';
 import { useAgents, type AgentRef } from '../lib/agents';
 import { clockSeconds, span, type Step } from '../lib/story';
 import { Icon } from '../ui/bits';
+import { Prose } from '../ui/Prose';
 
 /** The hub's own words for a sender without a name, at the start of a line. Real names stay as they are: "priya" is not "Priya". */
 const asStart = (s: string) =>
@@ -174,7 +175,13 @@ function tellStep(
       const helper = agentOf(e.to);
       const lead = agentOf(e.from);
       const back = inside.find((x) => x.k === 'return');
-      const bad = inside.find((x) => x.k === 'error' || x.k === 'refuse');
+      const bad = [
+        ...new Set(
+          inside.flatMap((x) =>
+            x.k === 'error' || x.k === 'refuse' ? [x.text] : [],
+          ),
+        ),
+      ];
       const did = inside.flatMap((x) =>
         x.k === 'work' || x.k === 'act'
           ? [
@@ -194,7 +201,7 @@ function tellStep(
           style={{ '--c': tint(helper.look) } as CSSProperties}
         >
           <h4>Asked for</h4>
-          <p>{e.text}</p>
+          <Prose>{e.text}</Prose>
           <h4>What {helper.name} did</h4>
           {did.length ? (
             <ul>
@@ -212,22 +219,26 @@ function tellStep(
             </ul>
           ) : (
             <p>
-              {back || bad
+              {back || bad.length
                 ? 'It recorded no separate steps.'
                 : 'Working on it…'}
             </p>
           )}
+          {bad.length > 0 && (
+            <>
+              <h4>What didn’t work</h4>
+              <ul>
+                {bad.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {back && (
             <>
               <h4>Returned after {span(e.t, back.t)}</h4>
-              <p>{back.text}</p>
+              <Prose>{back.text}</Prose>
               {artButton(back)}
-            </>
-          )}
-          {bad && (
-            <>
-              <h4>Stopped</h4>
-              <p>{bad.text}</p>
             </>
           )}
           <details>
@@ -263,7 +274,7 @@ function tellStep(
         `${agentOf(e.from).name} reported back`,
         tint(agentOf(e.from).look),
         <>
-          <p>{e.text}</p>
+          <Prose>{e.text}</Prose>
           {artButton(e)}
         </>,
       ];
@@ -272,7 +283,7 @@ function tellStep(
         `${agentOf(e.agent).name} finished`,
         tint(agentOf(e.agent).look),
         <>
-          <p>{e.text}</p>
+          <Prose>{e.text}</Prose>
           {artButton(e)}
         </>,
       ];

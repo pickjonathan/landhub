@@ -5,7 +5,7 @@ import { type EndpointCreated, type EndpointView, HOOK_PROVIDERS, type HookProvi
 import { AgentsService } from '../agents/agents.service';
 import { KeysService } from '../auth/keys.service';
 import { PeopleService, type Person } from '../auth/people.service';
-import { ConnectionsService } from '../connections/connections.service';
+import { SlackNames } from '../connections/slack-names';
 import { AuditService } from '../core/audit.service';
 import { CONFIG, type Config } from '../core/config';
 import { randomId } from '../core/crypto';
@@ -54,7 +54,6 @@ interface EndpointRow {
 @Injectable()
 export class EndpointsService {
   private readonly perHook = new Limiter(60, 60_000);
-  private readonly names = new Map<string, { name: string; until: number }>();
   constructor(
     @Inject(CONFIG) private readonly config: Config,
     private readonly db: DbService,
@@ -62,7 +61,7 @@ export class EndpointsService {
     private readonly people: PeopleService,
     private readonly agents: AgentsService,
     private readonly runs: RunsService,
-    private readonly connections: ConnectionsService,
+    private readonly names: SlackNames,
     private readonly audit: AuditService,
   ) {}
 
@@ -145,22 +144,6 @@ export class EndpointsService {
 
   // ---- what comes in
 
-  /** The channel's name, asked with the person's own Slack account; its id if that isn't possible. */
-  private async channelName(person: Person, id: string): Promise<string | undefined> {
-    const key = `${person.id}:${id}`;
-    const known = this.names.get(key);
-    if (known && known.until > Date.now()) return known.name;
-    const token = await this.connections.token(person.orgId, person.id, 'slack');
-    if (!token) return undefined;
-    const r = (await fetch(`${this.config.SLACK_API_URL}/conversations.info`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: new URLSearchParams({ channel: id }), signal: AbortSignal.timeout(2000) })
-      .then((x) => x.json())
-      .catch(() => undefined)) as { ok?: boolean; channel?: { name?: string } } | undefined;
-    if (!r?.ok || !r.channel?.name) return undefined;
-    if (this.names.size > 5000) this.names.clear();
-    this.names.set(key, { name: r.channel.name, until: Date.now() + 600_000 });
-    return r.channel.name;
-  }
-
   /** One delivery. Services send again unless they hear 2xx, so an event that isn't for this webhook is still a 200. */
   async receive(id: string, headers: Headers, raw: Buffer): Promise<{ status: number; body: Record<string, unknown> }> {
     const no = (status: number, error: string) => ({ status, body: { error } });
@@ -183,7 +166,9 @@ export class EndpointsService {
     const person = await this.people.byId(e.user_id);
     if (!person) return { status: 200, body: { ignored: 'Its owner is gone.' } };
 
-    const channel = e.provider === 'slack' ? await this.channelName(person, event.where) : undefined;
+    const owner = { org_id: person.orgId, user_id: person.id };
+    // Side by side: Slack sends an event again if it hears nothing for three seconds.
+    const [channel, from] = e.provider === 'slack' ? await Promise.all([this.names.channel(owner, event.where), this.names.person(owner, event.from)]) : [];
     if (!passes(e, event, [event.where, ...(channel ? [channel] : [])])) return { status: 200, body: { ignored: 'Filtered out.' } };
     let agent;
     try {
@@ -199,7 +184,8 @@ export class EndpointsService {
       clientId: `hook:${id}`,
       endpointId: id,
       idempotencyKey: event.id,
-      trigger: { k: 'trigger', src: HOOK_PROVIDERS[e.provider].src, from: event.from, where, text: event.text },
+      trigger: { k: 'trigger', src: HOOK_PROVIDERS[e.provider].src, from: from ?? event.from, where, text: event.text },
+      sender: event.from,
       match: { k: 'match', endpoint: id, name: e.name, when: `${HOOK_PROVIDERS[e.provider].name}: ${event.type} in ${where}` },
       ...(event.thread && { reply: `To answer where it was written, use slack_post with channel "${event.where}" and thread_ts "${event.thread}".` }),
     });

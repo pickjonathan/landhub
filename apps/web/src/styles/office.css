@@ -650,3 +650,47 @@
     justify-self: start;
   }
 }
+
+/* What an agent wrote, formatted. */
+.prose {
+  margin-top: 6px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.story .prose p,
+.prose > * {
+  margin-top: 10px;
+}
+.story .prose > :first-child,
+.story .prose li > p:first-child {
+  margin-top: 0;
+}
+.prose ul,
+.prose ol {
+  margin-bottom: 0;
+  padding-left: 22px;
+  font-size: inherit;
+}
+.prose li + li {
+  margin-top: 4px;
+}
+.prose code {
+  font-size: 0.9em;
+}
+.prose pre {
+  margin-bottom: 0;
+  overflow-x: auto;
+}
+.prose blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+}
+.prose table {
+  margin-top: 0;
+  font-size: 15px;
+}
+.prose td,
+.prose th {
+  padding: 8px 12px 8px 0;
+}

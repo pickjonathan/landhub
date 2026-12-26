@@ -80,6 +80,7 @@ function slack(method, req, res, body) {
   if (method === 'auth.test') return json(res, 200, { ok: true, user: who, team: 'Dev workspace', user_id: `U0${who.toUpperCase()}` });
   if (method === 'conversations.list') return json(res, 200, { ok: true, channels: [...channels].map(([id, v]) => ({ id, name: v.name })), response_metadata: { next_cursor: '' } });
   if (method === 'conversations.info') { const c = find(body.channel); return json(res, 200, c ? { ok: true, channel: { id: c[0], name: c[1].name } } : { ok: false, error: 'channel_not_found' }); }
+  if (method === 'users.info') { const name = /^U0([A-Z]+)$/.exec(body.user ?? '')?.[1]; return json(res, 200, name ? { ok: true, user: { id: body.user, name: name.toLowerCase(), profile: { display_name: name[0] + name.slice(1).toLowerCase() } } } : { ok: false, error: 'user_not_found' }); }
   if (method === 'conversations.history') { const c = find(body.channel); return json(res, 200, c ? { ok: true, messages: c[1].messages.slice(-Number(body.limit ?? 20)) } : { ok: false, error: 'channel_not_found' }); }
   if (method === 'chat.postMessage') {
     const c = find(body.channel) ?? (/^#/.test(body.channel ?? '') ? ['C0' + body.channel.slice(1).toUpperCase(), { name: body.channel.slice(1), messages: [] }] : null);

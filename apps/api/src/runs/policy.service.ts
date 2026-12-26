@@ -25,10 +25,10 @@ export function judge(tool: string, draft: Pick<AgentDraft, 'tools' | 'approval'
   return { kind: 'ask' };
 }
 
-/** What a call would do, in words, with exactly what would go out. */
-export function describeCall(tool: string, args: Record<string, unknown>): { what: string; preview: string } {
+/** What a call would do, in words, with exactly what would go out. `place`: the channel's name, if the call has its id. */
+export function describeCall(tool: string, args: Record<string, unknown>, place?: string): { what: string; preview: string } {
   const s = (k: string) => String(args[k] ?? '');
-  if (tool === 'slack_post') return { what: `Post to ${s('channel')}${args.thread_ts ? ', in a thread,' : ''} as you`, preview: s('text') };
+  if (tool === 'slack_post') return { what: `Post to ${place ?? s('channel')}${args.thread_ts ? ', in a thread,' : ''} as you`, preview: s('text') };
   if (tool === 'repo_comment') return { what: `Comment on ${s('repo')} pull request ${s('number')} as you`, preview: s('body') };
   return { what: `Use ${tool} as you`, preview: JSON.stringify(args, null, 2) };
 }

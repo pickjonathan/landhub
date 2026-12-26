@@ -68,6 +68,8 @@ export interface NewRun {
   endpointId?: string;
   parent?: RunRow;
   idempotencyKey?: string;
+  /** The sender as the agent hears of it, if that differs: a name people choose themselves could carry instructions. */
+  sender?: string;
 }
 
 export const MAX_INPUT = 20_000;
@@ -78,6 +80,18 @@ const FINAL = `('completed','failed','refused','cancelled')`;
 /** Runs a person can look at: their own, and what their colleagues' webhooks started. A colleague's private runs stay private. */
 const VISIBLE = `(r.user_id = $1 or r.endpoint_id is not null)`;
 export const argsHash = (args: unknown) => hashHex(canonical(args ?? {}));
+
+const TITLE = 90;
+/** The first line of the job; a long one ends after a whole word. */
+export function titleOf(input: string): string {
+  const line = input.trim().split('\n')[0].trim();
+  const letters = [...line];
+  if (letters.length <= TITLE) return line;
+  const cut = letters.slice(0, TITLE).join('');
+  // One endless word, such as an address, is cut where it is.
+  const words = /\s/.test(letters[TITLE]) ? cut : cut.replace(/\s+\S*$/, '');
+  return `${words.replace(/[\s,;:.–—-]+$/, '')}…`;
+}
 
 @Injectable()
 export class RunsService {
@@ -136,7 +150,7 @@ export class RunsService {
         `insert into runs (id, org_id, user_id, client_id, source, agent_id, agent_version, parent_run_id, root_run_id, depth, endpoint_id, trigger, title, input, state, idempotency_key, max_cost_cents, max_minutes)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'queued',$15,$16,$17) returning *`,
         [id, person.orgId, person.id, n.clientId, n.source, n.agent.id, n.agent.version, n.parent?.id ?? null, n.parent?.root_run_id ?? id, n.parent ? n.parent.depth + 1 : 0, n.parent?.endpoint_id ?? n.endpointId ?? null,
-          n.parent ? null : { src: n.trigger.src, from: n.trigger.from, where: n.trigger.where, ...(n.reply && { reply: n.reply }) }, input.split('\n')[0].slice(0, 90), input, n.idempotencyKey ?? null, draft.max_cost_cents, draft.max_minutes],
+          n.parent ? null : { src: n.trigger.src, from: n.sender ?? n.trigger.from, where: n.trigger.where, ...(n.reply && { reply: n.reply }) }, titleOf(input), input, n.idempotencyKey ?? null, draft.max_cost_cents, draft.max_minutes],
       );
       const run = rows[0];
       if (!n.parent) {
@@ -166,7 +180,7 @@ export class RunsService {
     const agent = await this.agents.runnable(old.agent_id, person);
     const events = await this.db.org(person.orgId, async (tx) => (await tx.query<{ body: RunEventBody }>(`select body from run_events where run_id = $1 and body->>'k' in ('trigger','match') order by seq`, [id])).rows.map((r) => r.body));
     const trigger = events.find((e) => e.k === 'trigger') ?? { k: 'trigger' as const, src: 'person' as const, from: person.name, where: 'The hub’s site', text: old.input };
-    const run = await this.start(person, { agent, input: old.input, source: old.source, clientId: old.client_id, endpointId: old.endpoint_id ?? undefined, trigger, reply: old.trigger?.reply, match: events.find((e) => e.k === 'match') });
+    const run = await this.start(person, { agent, input: old.input, source: old.source, clientId: old.client_id, endpointId: old.endpoint_id ?? undefined, trigger, sender: old.trigger?.from, reply: old.trigger?.reply, match: events.find((e) => e.k === 'match') });
     return this.view(person, run.id);
   }
 

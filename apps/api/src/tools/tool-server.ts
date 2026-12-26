@@ -8,6 +8,7 @@ import { type AgentRow, AgentsService } from '../agents/agents.service';
 import { KeysService } from '../auth/keys.service';
 import { PeopleService, type Person } from '../auth/people.service';
 import { ConnectionsService } from '../connections/connections.service';
+import { SlackNames } from '../connections/slack-names';
 import { AuditService } from '../core/audit.service';
 import { CONFIG, type Config } from '../core/config';
 import { DbService } from '../core/db.service';
@@ -48,6 +49,7 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly toolbox: Toolbox,
     private readonly approvals: ApprovalsService,
     private readonly local: LocalService,
+    private readonly names: SlackNames,
   ) {}
 
   async onApplicationBootstrap() {
@@ -128,17 +130,18 @@ export class ToolServer implements OnApplicationBootstrap, OnModuleDestroy {
       if (!found) throw new ToolError(`${c.person.name} has no ${tool.provider} account connected.`);
       token = found;
     }
+    const place = await this.names.place(run, name, args);
     if (info?.writes) {
       if (this.local.on) {
         // Nothing sits between the agent and this call, so the question is asked here.
-        const g = await this.approvals.gate(c, { name, args }, describeCall(name, args), signal);
+        const g = await this.approvals.gate(c, { name, args }, describeCall(name, args, place), signal);
         if (g.say !== 'yes') return g.text;
       }
       // One yes, for exactly these words, used once. Without it nothing goes out, whatever the agent or kagent believes.
       const ok = await this.db.org(run.org_id, (tx) => this.approvals.use(tx, run, { name, args }));
       if (!ok) throw new ToolError(`Nothing was sent: ${c.person.name} has not approved exactly this.`);
     }
-    const out = await tool.run(args as never, { org: run.org_id, token });
+    const out = await tool.run(args as never, { org: run.org_id, token, place });
     await this.db.org(run.org_id, async (tx) => {
       await this.runs.log(tx, run, info?.writes ? { k: 'act', agent: run.agent_id, text: out.note } : { k: 'work', agent: run.agent_id, text: out.note });
       if (!info?.writes) await this.audit.write(tx, { org: run.org_id, runId: run.id, actor: `agent_${run.agent_id}`, onBehalfOf: run.user_id, action: name, decision: 'allowed' });

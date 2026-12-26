@@ -12,6 +12,8 @@ export interface ToolCall {
   org: string;
   /** The person's own token for the tool's service. */
   token: string;
+  /** The channel's name, if the agent gave its id. For the run's log. */
+  place?: string;
 }
 export interface HubTool {
   description: string;
@@ -106,19 +108,19 @@ export class Toolbox {
       description: 'Read the latest messages of a Slack channel the person can see.',
       schema: z.strictObject({ channel: z.string().max(100).describe('#name or channel id'), limit: z.number().int().min(1).max(100).optional() }),
       provider: 'slack',
-      run: async ({ channel, limit = 30 }: { channel: string; limit?: number }, { token }) => {
+      run: async ({ channel, limit = 30 }: { channel: string; limit?: number }, { token, place = channel }) => {
         const r = await this.slack('conversations.history', token, { channel: await this.channelId(token, channel), limit: String(limit) });
         const messages = r.messages as { user?: string; username?: string; text?: string; ts: string }[];
-        return { text: cut(messages.map((m) => `[${m.ts}] ${m.user ?? m.username ?? 'app'}: ${m.text ?? ''}`).join('\n') || 'No messages.'), note: `Read ${messages.length} messages in ${channel}` };
+        return { text: cut(messages.map((m) => `[${m.ts}] ${m.user ?? m.username ?? 'app'}: ${m.text ?? ''}`).join('\n') || 'No messages.'), note: `Read ${messages.length} messages in ${place}` };
       },
     },
     slack_post: {
-      description: 'Post one message to a Slack channel as the person. Pass thread_ts to answer in a thread.',
+      description: 'Post one message to a Slack channel as the person. Pass thread_ts to answer in a thread. Slack has its own formatting: *bold* with one star, _italic_, `code`, and <https://address|label> for links. It shows Markdown such as **bold**, # headings and tables as typed, so don\'t use it.',
       schema: z.strictObject({ channel: z.string().max(100).describe('#name or channel id'), text: z.string().min(1).max(4000), thread_ts: z.string().max(40).optional() }),
       provider: 'slack',
-      run: async ({ channel, text, thread_ts }: { channel: string; text: string; thread_ts?: string }, { token }) => {
+      run: async ({ channel, text, thread_ts }: { channel: string; text: string; thread_ts?: string }, { token, place = channel }) => {
         await this.slack('chat.postMessage', token, { channel, text, ...(thread_ts && { thread_ts }) });
-        return { text: `Posted to ${channel}.`, note: `Posted to ${channel}: “${cut(text, 300)}”` };
+        return { text: `Posted to ${channel}.`, note: `Posted to ${place}: “${cut(text, 300)}”` };
       },
     },
     repo_list_pulls: {

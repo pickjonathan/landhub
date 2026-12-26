@@ -7,6 +7,7 @@ import { type AgentRow, AgentsService, providersOf } from '../agents/agents.serv
 import { kagentName, systemPrompt } from '../agents/kagent-deployer';
 import { KeysService } from '../auth/keys.service';
 import { PeopleService, type Person } from '../auth/people.service';
+import { SlackNames } from '../connections/slack-names';
 import { AuditService } from '../core/audit.service';
 import { CONFIG, type Config } from '../core/config';
 import { DbService, type RunChange, type Tx } from '../core/db.service';
@@ -74,6 +75,7 @@ export class RunWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly approvals: ApprovalsService,
     private readonly local: LocalService,
     private readonly tools: ToolServer,
+    private readonly names: SlackNames,
   ) {}
 
   onApplicationBootstrap() {
@@ -461,6 +463,8 @@ export class RunWorker implements OnApplicationBootstrap, OnModuleDestroy {
   /** The agent waits. Decides what the person's rules already settle, asks the rest, and returns the reply once all is known. */
   private async pause(run: RunRow, agent: AgentRow, person: Person, task: A2aTask, ms: number): Promise<A2aMessage | undefined> {
     const p = pauseOf(task);
+    // Asked before the transaction: nothing should wait for Slack inside one.
+    const places = new Map(p?.type === 'tools' ? await Promise.all(p.tools.map(async (t) => [t.id, await this.names.place(run, t.name, t.args)] as const)) : []);
     return this.db.org(run.org_id, async (tx) => {
       const now = await this.runs.get(tx, run.id, true);
       if (!now || isFinal(now.state)) return undefined;
@@ -480,7 +484,7 @@ export class RunWorker implements OnApplicationBootstrap, OnModuleDestroy {
             continue;
           }
           const verdict = judge(t.name, agent.draft, standing, agent.created_by === run.user_id);
-          const { what, preview } = describeCall(t.name, t.args);
+          const { what, preview } = describeCall(t.name, t.args, places.get(t.id));
           if (verdict.kind === 'ask') {
             waiting = true;
             await this.approvals.ask(tx, run, { kind: 'approval', what, preview, tool: t, remoteId: t.id });

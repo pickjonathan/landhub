@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mayRun, maySee } from '../agents/agents.service';
 import { kagentObjects } from '../agents/kagent-deployer';
 import { HUB_AGENTS } from '../agents/seeds';
-import { judge } from './policy.service';
-import { argsHash } from './runs.service';
+import { describeCall, judge } from './policy.service';
+import { argsHash, titleOf } from './runs.service';
 
 const none = { allow: [], alone: [], never: [] };
 const slack = { tools: ['slack.post'], approval: 'always', visible_to: 'org' } as const;
@@ -48,4 +48,20 @@ it('every changing tool pauses in kagent', () => {
     const [template] = kagentObjects(s.id, 1, s.draft, 'landhub') as { spec: { tools: { mcp: { tools: string[]; requireApproval?: boolean } }[] } }[];
     for (const { mcp } of template.spec.tools) for (const t of mcp.tools) expect([t, !!mcp.requireApproval]).toEqual([t, ['slack_post', 'repo_comment'].includes(t)]);
   }
+});
+
+describe('what a person reads', () => {
+  it('names the channel where the agent gave its id', () => {
+    const args = { channel: 'C0LAUNCH', text: 'Hi', thread_ts: '1.2' };
+    expect(describeCall('slack_post', args, '#launch').what).toBe('Post to #launch, in a thread, as you');
+    expect(describeCall('slack_post', args).what).toBe('Post to C0LAUNCH, in a thread, as you');
+  });
+  it('ends a long title after a whole word', () => {
+    expect(titleOf('  Short one \nand more')).toBe('Short one');
+    expect(titleOf('Can you review pull request 318 in acme/shop? Then reply here in this thread: is it safe to merge before Tuesday?')).toBe('Can you review pull request 318 in acme/shop? Then reply here in this thread: is it safe…');
+    expect(titleOf('x'.repeat(90))).toBe('x'.repeat(90));
+    expect(titleOf('x'.repeat(91))).toBe(`${'x'.repeat(90)}…`);
+    expect(titleOf(`${'x'.repeat(90)} y`)).toBe(`${'x'.repeat(90)}…`);
+    expect(titleOf('🙂'.repeat(95))).toBe(`${'🙂'.repeat(90)}…`);
+  });
 });

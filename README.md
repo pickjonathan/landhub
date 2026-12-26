@@ -60,6 +60,9 @@ Sign in with one of these. The password is `hub-dev-only`.
 
 For the stand-ins, connect Slack with the token `xoxp-dev-mira` and GitHub with `ghp_dev_mira`.
 
+A real Slack token needs `chat:write` and `channels:history` for the tools, and `channels:read` and `users:read` so that approvals and runs
+show names instead of Slack's ids. For private channels, also `groups:history` and `groups:read`.
+
 ### Connect an MCP client
 
 ```sh
