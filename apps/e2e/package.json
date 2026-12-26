@@ -1,0 +1,16 @@
+{
+  "name": "@landhub/e2e",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "targets": {
+      "e2e": { "command": "playwright test", "options": { "cwd": "apps/e2e" }, "cache": false },
+      "typecheck": { "command": "tsc -p tsconfig.json --noEmit", "options": { "cwd": "apps/e2e" } }
+    }
+  },
+  "devDependencies": {
+    "@landhub/shared": "workspace:*",
+    "@modelcontextprotocol/client": "2.6.0"
+  }
+}

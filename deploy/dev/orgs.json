@@ -1,0 +1,5 @@
+[
+  { "id": "northwind", "name": "Northwind", "domains": ["northwind.example"], "connector": "northwind", "idpLogoutUrl": "http://keycloak.localhost:48080/realms/northwind/protocol/openid-connect/logout" },
+  { "id": "fabrikam", "name": "Fabrikam", "domains": ["fabrikam.example"], "connector": "fabrikam", "idpLogoutUrl": "http://keycloak.localhost:48080/realms/fabrikam/protocol/openid-connect/logout" },
+  { "id": "contoso", "name": "Contoso", "domains": ["contoso.example"], "connector": "contoso", "idpLogoutUrl": "http://keycloak.localhost:48080/realms/contoso/protocol/openid-connect/logout" }
+]

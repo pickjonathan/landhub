@@ -1,0 +1,24 @@
+# The way from the agents' sandboxes to the hub on this machine: a Service in the cluster, whose endpoint is the machine.
+# kagent's egress gateway refuses most host addresses, and only two ports are opened here:
+#   tools   4301  the hub's private tool server (agents call it with their run's token)
+#   stubs   4310  the scripted development model (tools/dev-stubs)
+# kagent-up.sh fills in HOST_IP. In a real cluster the hub runs next to kagent, and this file isn't needed.
+apiVersion: v1
+kind: Service
+metadata: { name: landhub-host, namespace: kagent }
+spec:
+  ports:
+    - { name: tools, port: 4301, targetPort: 4301 }
+    - { name: stubs, port: 4310, targetPort: 4310 }
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: landhub-host
+  namespace: kagent
+  labels: { kubernetes.io/service-name: landhub-host }
+addressType: IPv4
+endpoints: [{ addresses: [HOST_IP], conditions: { ready: true } }]
+ports:
+  - { name: tools, port: 4301, protocol: TCP }
+  - { name: stubs, port: 4310, protocol: TCP }

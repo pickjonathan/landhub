@@ -1,0 +1,63 @@
+{
+  "realm": "contoso",
+  "displayName": "Contoso",
+  "enabled": true,
+  "sslRequired": "none",
+  "loginWithEmailAllowed": true,
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "groups": [
+    {
+      "name": "agent-builders"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "dex",
+      "name": "Multi-agent hub",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-only-contoso",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:45556/dex/callback"
+      ],
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "fullScopeAllowed": false
+    }
+  ],
+  "users": [
+    {
+      "username": "lea",
+      "email": "lea@contoso.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Lea",
+      "lastName": "Fontaine",
+      "groups": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "hub-dev-only",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

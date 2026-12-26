@@ -1,0 +1,15 @@
+# The hub's private tool server, as kagent's agents see it. tokenPassthrough hands each call the token of the run it belongs
+# to, and nothing else: there is no shared credential. Discovery is off because listing tools needs such a token too.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: landhub-tools
+  namespace: kagent
+  labels: { kagent.dev/discovery: disabled }
+spec:
+  description: The tools of the multi-agent hub
+  url: http://landhub-host.kagent.svc.cluster.local:4301/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 300s
+  sseReadTimeout: 300s
+  tokenPassthrough: true

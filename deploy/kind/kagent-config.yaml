@@ -1,0 +1,5 @@
+# kagent CLI configuration: `kagent --config deploy/kind/kagent-config.yaml install`. Paths resolve against this file.
+install:
+  defaultModelProvider: Ollama
+  kagent:
+    valuesFiles: [kagent-values.yaml]

@@ -1,0 +1,48 @@
+# Dex for local development: the hub's one trusted issuer. Each connector is a company's identity provider (a Keycloak
+# realm here; any OpenID Connect or SAML provider in production). The hub picks the connector by the email's domain.
+issuer: http://localhost:45556/dex
+# Not Postgres: Dex runs its transactions there as serializable and doesn't try again, so people who sign in at the same
+# moment get a database error. SQLite suits one Dex; on Kubernetes, use its `kubernetes` storage.
+storage:
+  type: sqlite3
+  config: { file: /var/dex/dex.db }
+web: { http: 0.0.0.0:5556 }
+oauth2:
+  skipApprovalScreen: true
+expiry: { idTokens: 10m, authRequests: 15m }
+staticClients:
+  - id: landhub
+    name: Multi-agent hub
+    secret: dev-only-landhub
+    redirectURIs: [http://localhost:4200/auth/callback]
+connectors:
+  - type: oidc
+    id: northwind
+    name: Northwind
+    config:
+      issuer: http://keycloak.localhost:48080/realms/northwind
+      clientID: dex
+      clientSecret: dev-only-northwind
+      redirectURI: http://localhost:45556/dex/callback
+      scopes: [profile, email]
+      insecureEnableGroups: true
+  - type: oidc
+    id: fabrikam
+    name: Fabrikam
+    config:
+      issuer: http://keycloak.localhost:48080/realms/fabrikam
+      clientID: dex
+      clientSecret: dev-only-fabrikam
+      redirectURI: http://localhost:45556/dex/callback
+      scopes: [profile, email]
+      insecureEnableGroups: true
+  - type: oidc
+    id: contoso
+    name: Contoso
+    config:
+      issuer: http://keycloak.localhost:48080/realms/contoso
+      clientID: dex
+      clientSecret: dev-only-contoso
+      redirectURI: http://localhost:45556/dex/callback
+      scopes: [profile, email]
+      insecureEnableGroups: true

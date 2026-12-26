@@ -1,0 +1,17 @@
+{
+  "name": "@landhub/web",
+  "version": "0.0.1",
+  "private": true,
+  "devDependencies": {
+    "@types/three": "^0.188.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/newsreader": "^6.0.0",
+    "@landhub/shared": "workspace:*",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router-dom": "6.30.3",
+    "three": "0.188.0"
+  }
+}

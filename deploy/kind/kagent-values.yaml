@@ -1,0 +1,5 @@
+# Helm values for kagent in the landhub kind cluster (deploy/kind/kagent-config.yaml passes them to `kagent install`).
+# The hub writes its own ModelConfig, so the default provider (Ollama, no key) is only a placeholder.
+# The hub brings its own tools over MCP. kagent's bundled Kubernetes tool server has broad access to the cluster, so it
+# doesn't run. (`enabled: false` makes the 1.1.1 installer refuse the chart.)
+kagent-tools: { replicaCount: 0 }
